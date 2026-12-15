@@ -114,6 +114,18 @@ public:
     QVariant headerData(int section, Qt::Orientation orientation, int role) const override;
     Qt::ItemFlags flags(const QModelIndex &index) const override;
 
+#ifdef Q_OS_MACOS
+    enum class MoveDirection
+    {
+        Top,
+        Up,
+        Down,
+        Bottom
+    };
+
+    void moveTorrents(const QList<BitTorrent::TorrentID> &selectedIDs, MoveDirection direction);
+#endif
+
     BitTorrent::Torrent *torrentHandle(const QModelIndex &index) const;
 
 private slots:
@@ -150,6 +162,14 @@ private:
 
     HideZeroValuesMode m_hideZeroValuesMode = HideZeroValuesMode::Never;
     bool m_useTorrentStatesColors = false;
+#ifdef Q_OS_MACOS
+    void syncManualOrderWithTorrents(const QList<BitTorrent::Torrent *> &newTorrents = {});
+    void rebuildManualOrderRanks();
+    void saveManualOrder() const;
+
+    QList<BitTorrent::TorrentID> m_manualOrder;
+    QHash<BitTorrent::TorrentID, int> m_manualOrderRank;
+#endif
 
     // cached icons
     QIcon m_checkingIcon;

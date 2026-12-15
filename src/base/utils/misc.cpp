@@ -53,8 +53,11 @@
 #include "base/unicodestrings.h"
 #include "base/utils/string.h"
 
+using namespace Qt::Literals::StringLiterals;
+
 namespace
 {
+#ifndef Q_OS_MACOS
     const struct { const char *source; const char *comment; } units[] =
     {
         QT_TRANSLATE_NOOP3("misc", "B", "bytes"),
@@ -65,6 +68,7 @@ namespace
         QT_TRANSLATE_NOOP3("misc", "PiB", "pebibytes (1024 tebibytes)"),
         QT_TRANSLATE_NOOP3("misc", "EiB", "exbibytes (1024 pebibytes)")
     };
+#endif
 
     // return best user-friendly storage unit (B, KiB, MiB, GiB, TiB, ...)
     // use Binary prefix standards from IEC 60027-2
@@ -96,11 +100,19 @@ namespace
 
 QString Utils::Misc::unitString(const SizeUnit unit, const bool isSpeed)
 {
+#ifdef Q_OS_MACOS
+    static constexpr const char *intlUnits[] = {"B", "KB", "MB", "GB", "TB", "PB", "EB"};
+    QString ret = QString::fromLatin1(intlUnits[static_cast<int>(unit)]);
+    if (isSpeed)
+        ret += u"/s"_s;
+    return ret;
+#else
     const auto &unitString = units[static_cast<int>(unit)];
     QString ret = QCoreApplication::translate("misc", unitString.source, unitString.comment);
     if (isSpeed)
         ret += QCoreApplication::translate("misc", "/s", "per second");
     return ret;
+#endif
 }
 
 QString Utils::Misc::friendlyUnit(const qint64 bytes, const bool isSpeed, const int precision)
@@ -235,32 +247,56 @@ QString Utils::Misc::userFriendlyDuration(const qlonglong seconds, const qlonglo
     if (seconds < 60)
     {
         if (resolution == TimeResolution::Minutes)
+#ifdef Q_OS_MACOS
+            return u"< 1m"_s;
+#else
             return QCoreApplication::translate("misc", "< 1m", "< 1 minute");
+#endif
 
+#ifdef Q_OS_MACOS
+        return u"%1s"_s.arg(QString::number(seconds));
+#else
         return QCoreApplication::translate("misc", "%1s", "e.g: 10 seconds").arg(QString::number(seconds));
+#endif
     }
 
     qlonglong minutes = (seconds / 60);
     if (minutes < 60)
+#ifdef Q_OS_MACOS
+        return u"%1m"_s.arg(QString::number(minutes));
+#else
         return QCoreApplication::translate("misc", "%1m", "e.g: 10 minutes").arg(QString::number(minutes));
+#endif
 
     qlonglong hours = (minutes / 60);
     if (hours < 24)
     {
         minutes -= (hours * 60);
+#ifdef Q_OS_MACOS
+        return u"%1h %2m"_s.arg(QString::number(hours), QString::number(minutes));
+#else
         return QCoreApplication::translate("misc", "%1h %2m", "e.g: 3 hours 5 minutes").arg(QString::number(hours), QString::number(minutes));
+#endif
     }
 
     qlonglong days = (hours / 24);
     if (days < 365)
     {
         hours -= (days * 24);
+#ifdef Q_OS_MACOS
+        return u"%1d %2h"_s.arg(QString::number(days), QString::number(hours));
+#else
         return QCoreApplication::translate("misc", "%1d %2h", "e.g: 2 days 10 hours").arg(QString::number(days), QString::number(hours));
+#endif
     }
 
     qlonglong years = (days / 365);
     days -= (years * 365);
+#ifdef Q_OS_MACOS
+    return u"%1y %2d"_s.arg(QString::number(years), QString::number(days));
+#else
     return QCoreApplication::translate("misc", "%1y %2d", "e.g: 2 years 10 days").arg(QString::number(years), QString::number(days));
+#endif
 }
 
 QString Utils::Misc::languageToLocalizedString(const QStringView localeStr)

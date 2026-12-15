@@ -56,6 +56,7 @@ namespace MacOSStyle
     QColor pillTrackColor();
     QColor sidebarSelectionColor();
     QColor statusColor(BitTorrent::TorrentState state);
+    QColor signalColor(BitTorrent::TorrentState state);
 
     QFont tabularNumbersFont(const QFont &baseFont);
     QIcon createTemplateIcon(const QString &svgResourcePath);

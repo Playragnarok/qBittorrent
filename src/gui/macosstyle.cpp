@@ -36,6 +36,7 @@
 #include <QHeaderView>
 #include <QIconEngine>
 #include <QImage>
+#include <QLayout>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPainter>
@@ -350,6 +351,46 @@ namespace MacOSStyle
         return dark ? QColor(255, 255, 255) : QColor(17, 17, 17);
     }
 
+    QColor signalColor(const BitTorrent::TorrentState state)
+    {
+        switch (state)
+        {
+        case BitTorrent::TorrentState::Downloading:
+        case BitTorrent::TorrentState::DownloadingMetadata:
+        case BitTorrent::TorrentState::ForcedDownloading:
+        case BitTorrent::TorrentState::ForcedDownloadingMetadata:
+            return QColor(0, 122, 255);
+
+        case BitTorrent::TorrentState::StalledDownloading:
+            return QColor(50, 173, 230);
+
+        case BitTorrent::TorrentState::Uploading:
+        case BitTorrent::TorrentState::ForcedUploading:
+        case BitTorrent::TorrentState::StalledUploading:
+            return QColor(40, 205, 65);
+
+        case BitTorrent::TorrentState::QueuedDownloading:
+        case BitTorrent::TorrentState::QueuedUploading:
+            return QColor(255, 159, 10);
+
+        case BitTorrent::TorrentState::CheckingDownloading:
+        case BitTorrent::TorrentState::CheckingUploading:
+        case BitTorrent::TorrentState::CheckingResumeData:
+        case BitTorrent::TorrentState::Moving:
+            return QColor(88, 86, 214);
+
+        case BitTorrent::TorrentState::MissingFiles:
+        case BitTorrent::TorrentState::Error:
+            return QColor(255, 59, 48);
+
+        case BitTorrent::TorrentState::StoppedUploading:
+        case BitTorrent::TorrentState::StoppedDownloading:
+        case BitTorrent::TorrentState::Unknown:
+        default:
+            return QColor(142, 142, 147);
+        }
+    }
+
     QFont tabularNumbersFont(const QFont &baseFont)
     {
         QFont f {baseFont};
@@ -387,27 +428,33 @@ namespace MacOSStyle
             return c;
         }());
 
-        toolBar->setIconSize(QSize(18, 18));
+        if (QLayout *layout = toolBar->layout())
+            layout->setContentsMargins(6, 1, 6, 1);
+        toolBar->setContentsMargins(0, 0, 0, 0);
+        toolBar->setFixedHeight(44);
+        toolBar->setIconSize(QSize(24, 24));
         toolBar->setStyleSheet(uR"(
             QToolBar {
-                spacing: 4px;
-                padding: 4px 8px;
+                spacing: 5px;
+                padding: 2px 8px;
                 border: none;
             }
-            QToolButton {
+            QToolBar > QToolButton {
                 border: 1px solid transparent;
-                border-radius: 6px;
-                padding: 4px 6px;
+                border-radius: 7px;
+                padding: 3px 6px;
+                min-width: 28px;
+                min-height: 24px;
                 margin: 0px 1px;
                 background: transparent;
             }
-            QToolButton:hover {
+            QToolBar > QToolButton:hover {
                 background-color: %1;
             }
-            QToolButton:pressed {
+            QToolBar > QToolButton:pressed {
                 background-color: %1;
             }
-            QToolButton:checked {
+            QToolBar > QToolButton:checked {
                 background-color: %2;
                 border: 1px solid %3;
             }
@@ -426,16 +473,26 @@ namespace MacOSStyle
         const QString text = dark ? u"#F5F5F7"_s : u"#1D1D1F"_s;
         const QString mutedText = rgbaString(secondaryTextColor());
 
+        tabWidget->setDocumentMode(true);
+        tabWidget->setContentsMargins(0, 0, 0, 0);
+
         if (QTabBar *bar = tabWidget->tabBar())
         {
             bar->setExpanding(false);
             bar->setDrawBase(false);
+            tabWidget->setStyleSheet(uR"(
+                QTabWidget::pane {
+                    border: none;
+                    margin: 0px;
+                    padding: 0px;
+                }
+            )"_s);
             bar->setStyleSheet(uR"(
                 QTabBar {
                     background-color: %1;
                     border-radius: 8px;
                     padding: 3px;
-                    margin-bottom: 4px;
+                    margin-bottom: 0px;
                 }
                 QTabBar::tab {
                     background: transparent;
@@ -484,6 +541,14 @@ namespace MacOSStyle
             QLineEdit:focus {
                 border: 1.5px solid %4;
                 background-color: %5;
+            }
+            QLineEdit QToolButton {
+                border: none;
+                padding: 0px;
+                margin: 0px;
+                min-width: 16px;
+                min-height: 16px;
+                background: transparent;
             }
         )"_s.arg(bg, border, text, focusBorder
             , dark ? u"rgba(255, 255, 255, 30)"_s : u"rgba(255, 255, 255, 235)"_s));

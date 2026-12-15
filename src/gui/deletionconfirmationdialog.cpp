@@ -36,6 +36,11 @@
 #include "uithememanager.h"
 #include "utils.h"
 
+#ifdef Q_OS_MACOS
+#include "macosstyle.h"
+#include "macutilities.h"
+#endif
+
 using namespace Qt::Literals::StringLiterals;
 
 DeletionConfirmationDialog::DeletionConfirmationDialog(QWidget *parent, const int torrentsCount, const QString &name, const bool defaultDeleteFiles)
@@ -63,11 +68,69 @@ DeletionConfirmationDialog::DeletionConfirmationDialog(QWidget *parent, const in
 
     const bool removeTorrentContent = defaultDeleteFiles || Preferences::instance()->removeTorrentContent();
     m_ui->checkRemoveContent->setChecked(removeTorrentContent);
-    connect(m_ui->checkRemoveContent, &QCheckBox::clicked, this, [this]
+#ifdef Q_OS_MACOS
+    MacUtils::configureDialogWindow(this);
+    MacOSStyle::polishDialogCards(this);
+
+    const auto updateDestructiveButtonStyle = [this](const bool removeContent)
+    {
+        if (QPushButton *okButton = m_ui->buttonBox->button(QDialogButtonBox::Ok))
+        {
+            if (removeContent)
+            {
+                okButton->setStyleSheet(uR"(
+                    QPushButton {
+                        background-color: #FF3B30;
+                        color: #FFFFFF;
+                        border: 1px solid #D70015;
+                        border-radius: 6px;
+                        padding: 5px 14px;
+                        font-weight: 600;
+                    }
+                    QPushButton:hover {
+                        background-color: #E0352B;
+                    }
+                    QPushButton:pressed {
+                        background-color: #C72E24;
+                    }
+                )"_s);
+            }
+            else
+            {
+                const bool dark = MacOSStyle::isDarkMode();
+                const QString tintBg = dark ? u"rgba(255, 69, 58, 42)"_s : u"rgba(255, 59, 48, 28)"_s;
+                const QString textColor = dark ? u"#FF6961"_s : u"#D70015"_s;
+                const QString border = dark ? u"rgba(255, 69, 58, 120)"_s : u"rgba(255, 59, 48, 95)"_s;
+                okButton->setStyleSheet(uR"(
+                    QPushButton {
+                        background-color: %1;
+                        color: %2;
+                        border: 1px solid %3;
+                        border-radius: 6px;
+                        padding: 5px 14px;
+                        font-weight: 600;
+                    }
+                    QPushButton:hover {
+                        background-color: rgba(255, 59, 48, 52);
+                    }
+                )"_s.arg(tintBg, textColor, border));
+            }
+        }
+    };
+    updateDestructiveButtonStyle(removeTorrentContent);
+#endif
+    connect(m_ui->checkRemoveContent, &QCheckBox::clicked, this, [this
+#ifdef Q_OS_MACOS
+        , updateDestructiveButtonStyle
+#endif
+    ]
     {
         const bool removeTorrentContent = m_ui->checkRemoveContent->isChecked();
         m_ui->rememberBtn->setEnabled(removeTorrentContent != Preferences::instance()->removeTorrentContent());
         m_ui->buttonBox->button(QDialogButtonBox::Ok)->setText(removeTorrentContent ? tr("Remove torrent and content") : tr("Remove torrent"));
+#ifdef Q_OS_MACOS
+        updateDestructiveButtonStyle(removeTorrentContent);
+#endif
     });
     m_ui->buttonBox->button(QDialogButtonBox::Ok)->setText(removeTorrentContent ? tr("Remove torrent and content") : tr("Remove torrent"));
     m_ui->buttonBox->button(QDialogButtonBox::Cancel)->setFocus();

@@ -318,7 +318,7 @@ namespace MacUtils
 
             if (@available(macOS 11.0, *))
             {
-                nsWindow.toolbarStyle = NSWindowToolbarStyleUnified;
+                nsWindow.toolbarStyle = NSWindowToolbarStyleUnifiedCompact;
                 nsWindow.titlebarSeparatorStyle = NSTitlebarSeparatorStyleLine;
             }
             if (@available(macOS 10.12, *))

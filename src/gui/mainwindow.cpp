@@ -240,6 +240,8 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
 
     m_splitter = new QSplitter(Qt::Horizontal, this);
 #ifdef Q_OS_MACOS
+    m_tabs->setContentsMargins(0, 0, 0, 0);
+    m_splitter->setContentsMargins(0, 0, 0, 0);
     m_splitter->setHandleWidth(1);
 #endif
 
@@ -1469,6 +1471,15 @@ void MainWindow::loadPreferences()
     }
 
     // Queueing System
+#ifdef Q_OS_MACOS
+    m_transferListWidget->hideQueuePosColumn(true);
+    m_ui->actionDecreaseQueuePos->setVisible(true);
+    m_ui->actionIncreaseQueuePos->setVisible(true);
+    m_ui->actionTopQueuePos->setVisible(true);
+    m_ui->actionBottomQueuePos->setVisible(true);
+    m_queueSeparator->setVisible(true);
+    m_queueSeparatorMenu->setVisible(true);
+#else
     if (BitTorrent::Session::instance()->isQueueingSystemEnabled())
     {
         if (!m_ui->actionDecreaseQueuePos->isVisible())
@@ -1495,6 +1506,7 @@ void MainWindow::loadPreferences()
             m_queueSeparatorMenu->setVisible(false);
         }
     }
+#endif
 
     // Torrent properties
     if (m_propertiesWidget)

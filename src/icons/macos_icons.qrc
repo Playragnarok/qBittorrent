@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="/icons/macos">
+        <file alias="qbittorrent_mac.svg">qbittorrent_mac.svg</file>
         <file alias="template/application-exit.svg">macos/template/application-exit.svg</file>
         <file alias="template/application-rss.svg">macos/template/application-rss.svg</file>
         <file alias="template/application-url.svg">macos/template/application-url.svg</file>
@@ -88,6 +89,5 @@
         <file alias="semantic/tracker-warning.svg">macos/semantic/tracker-warning.svg</file>
         <file alias="semantic/trackerless.svg">macos/semantic/trackerless.svg</file>
         <file alias="semantic/upload.svg">macos/semantic/upload.svg</file>
-        <file alias="qbittorrent_mac.svg">qbittorrent_mac.svg</file>
     </qresource>
 </RCC>
