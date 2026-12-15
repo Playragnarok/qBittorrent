@@ -40,6 +40,10 @@
 #include "uithememanager.h"
 #include "utils.h"
 
+#ifdef Q_OS_MACOS
+#include "macosstyle.h"
+#endif
+
 #ifdef ENABLE_PLUGINS
 #include "base/plugins/pluginsengine.h"
 #endif
@@ -56,9 +60,14 @@ AboutDialog::AboutDialog(QWidget *parent)
     m_ui->setupUi(this);
 
     // Title
+#ifdef Q_OS_MACOS
+    m_ui->labelName->setText(QStringLiteral("<h2 style=\"margin:0; font-weight:600;\">qBittorrent %1</h2>").arg(QStringLiteral(QBT_VERSION)));
+    m_ui->logo->setPixmap(QIcon(u":/icons/macos/qbittorrent_mac.svg"_s).pixmap(48, 48));
+#else
     m_ui->labelName->setText(QStringLiteral("<b><h2>qBittorrent " QBT_VERSION "</h2></b>"));
 
     m_ui->logo->setPixmap(UIThemeManager::instance()->getScaledPixmap(u"qbittorrent-tray"_s, 32));
+#endif
 
     // About
     const QString aboutText =
@@ -150,6 +159,16 @@ AboutDialog::AboutDialog(QWidget *parent)
         resize(dialogSize);
     else
         adjustSize();
+
+#ifdef Q_OS_MACOS
+    MacOSStyle::polishAboutDialog(this);
+    MacOSStyle::polishTabWidget(m_ui->tw_tabs);
+    connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this]
+    {
+        MacOSStyle::polishAboutDialog(this);
+        MacOSStyle::polishTabWidget(m_ui->tw_tabs);
+    });
+#endif
 }
 
 AboutDialog::~AboutDialog()

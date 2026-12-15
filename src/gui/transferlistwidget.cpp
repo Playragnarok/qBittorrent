@@ -77,6 +77,7 @@
 
 #ifdef Q_OS_MACOS
 #include "macosshiftclickhandler.h"
+#include "macosstyle.h"
 #include "macutilities.h"
 #endif
 
@@ -147,6 +148,13 @@ TransferListWidget::TransferListWidget(IGUIApplication *app, QWidget *parent)
     setDropIndicatorShown(true);
 #if defined(Q_OS_MACOS)
     setAttribute(Qt::WA_MacShowFocusRect, false);
+    setIconSize(QSize(18, 18));
+    MacOSStyle::polishTransferList(this);
+    connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this]
+    {
+        MacOSStyle::polishTransferList(this);
+        viewport()->update();
+    });
     new MacOSShiftClickHandler(this);
 #endif
     header()->setFirstSectionMovable(true);

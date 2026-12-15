@@ -37,6 +37,10 @@
 #include "base/global.h"
 #include "gui/uithememanager.h"
 
+#ifdef Q_OS_MACOS
+#include "gui/macosstyle.h"
+#endif
+
 namespace
 {
     class PropTabButton final : public QPushButton
@@ -49,16 +53,22 @@ namespace
 
         void setPersistentDown(const bool down)
         {
+#ifdef Q_OS_MACOS
+            setChecked(down);
+#else
             m_persistentDown = down;
             setDown(down);
+#endif
         }
 
     private:
         void focusOutEvent(QFocusEvent *event) override
         {
             QPushButton::focusOutEvent(event);
+#ifndef Q_OS_MACOS
             if (m_persistentDown)
                 setDown(true);
+#endif
         }
 
         bool m_persistentDown = false;
@@ -68,51 +78,68 @@ namespace
 PropTabBar::PropTabBar(QWidget *parent)
     : QHBoxLayout(parent)
 {
-    setAlignment(Qt::AlignLeft | Qt::AlignCenter);
+    setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+#ifdef Q_OS_MACOS
+    setContentsMargins(8, 4, 8, 4);
+    setSpacing(4);
+#else
     setSpacing(3);
+#endif
     m_btnGroup = new QButtonGroup(this);
+#ifdef Q_OS_MACOS
+    m_btnGroup->setExclusive(false);
+#endif
+
+    const auto setupMacButton = [](QPushButton *btn)
+    {
+#ifdef Q_OS_MACOS
+        btn->setCheckable(true);
+        btn->setFlat(true);
+        btn->setFocusPolicy(Qt::NoFocus);
+        btn->setCursor(Qt::PointingHandCursor);
+        btn->setIconSize(QSize(14, 14));
+#else
+        Q_UNUSED(btn);
+#endif
+    };
+
     // General tab
     QPushButton *mainInfosButton = new PropTabButton(
-#ifndef Q_OS_MACOS
-            UIThemeManager::instance()->getIcon(u"help-about"_s, u"document-properties"_s),
-#endif
-            tr("General"), parent);
+        UIThemeManager::instance()->getIcon(u"help-about"_s, u"document-properties"_s),
+        tr("General"), parent);
+    setupMacButton(mainInfosButton);
     mainInfosButton->setShortcut(Qt::ALT | Qt::Key_G);
     addWidget(mainInfosButton);
     m_btnGroup->addButton(mainInfosButton, MainTab);
     // Trackers tab
     QPushButton *trackersButton = new PropTabButton(
-#ifndef Q_OS_MACOS
-            UIThemeManager::instance()->getIcon(u"trackers"_s, u"network-server"_s),
-#endif
-            tr("Trackers"), parent);
+        UIThemeManager::instance()->getIcon(u"trackers"_s, u"network-server"_s),
+        tr("Trackers"), parent);
+    setupMacButton(trackersButton);
     trackersButton->setShortcut(Qt::ALT | Qt::Key_C);
     addWidget(trackersButton);
     m_btnGroup->addButton(trackersButton, TrackersTab);
     // Peers tab
     QPushButton *peersButton = new PropTabButton(
-#ifndef Q_OS_MACOS
-            UIThemeManager::instance()->getIcon(u"peers"_s),
-#endif
-            tr("Peers"), parent);
+        UIThemeManager::instance()->getIcon(u"peers"_s),
+        tr("Peers"), parent);
+    setupMacButton(peersButton);
     peersButton->setShortcut(Qt::ALT | Qt::Key_R);
     addWidget(peersButton);
     m_btnGroup->addButton(peersButton, PeersTab);
     // URL seeds tab
     QPushButton *URLSeedsButton = new PropTabButton(
-#ifndef Q_OS_MACOS
-            UIThemeManager::instance()->getIcon(u"network-server"_s),
-#endif
-            tr("HTTP Sources"), parent);
+        UIThemeManager::instance()->getIcon(u"network-server"_s),
+        tr("HTTP Sources"), parent);
+    setupMacButton(URLSeedsButton);
     URLSeedsButton->setShortcut(Qt::ALT | Qt::Key_B);
     addWidget(URLSeedsButton);
     m_btnGroup->addButton(URLSeedsButton, URLSeedsTab);
     // Files tab
     QPushButton *filesButton = new PropTabButton(
-#ifndef Q_OS_MACOS
-            UIThemeManager::instance()->getIcon(u"directory"_s),
-#endif
-            tr("Content"), parent);
+        UIThemeManager::instance()->getIcon(u"directory"_s),
+        tr("Content"), parent);
+    setupMacButton(filesButton);
     filesButton->setShortcut(Qt::ALT | Qt::Key_Z);
     addWidget(filesButton);
     m_btnGroup->addButton(filesButton, FilesTab);
@@ -120,10 +147,9 @@ PropTabBar::PropTabBar(QWidget *parent)
     addItem(new QSpacerItem(0, 0, QSizePolicy::Expanding, QSizePolicy::Fixed));
     // Speed tab
     QPushButton *speedButton = new PropTabButton(
-#ifndef Q_OS_MACOS
-            UIThemeManager::instance()->getIcon(u"chart-line"_s),
-#endif
-            tr("Speed"), parent);
+        UIThemeManager::instance()->getIcon(u"chart-line"_s),
+        tr("Speed"), parent);
+    setupMacButton(speedButton);
     speedButton->setShortcut(Qt::ALT | Qt::Key_D);
     addWidget(speedButton);
     m_btnGroup->addButton(speedButton, SpeedTab);

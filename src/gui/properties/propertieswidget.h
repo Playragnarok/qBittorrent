@@ -118,6 +118,9 @@ private:
     DownloadedPiecesBar *m_downloadedPieces = nullptr;
     PieceAvailabilityBar *m_piecesAvailability = nullptr;
     PropTabBar *m_tabBar = nullptr;
+#ifdef Q_OS_MACOS
+    QWidget *m_tabBarContainer = nullptr;
+#endif
     LineEdit *m_contentFilterLine = nullptr;
     int m_handleWidth = -1;
 

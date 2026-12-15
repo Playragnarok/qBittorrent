@@ -65,6 +65,10 @@
 #include "speedwidget.h"
 #include "ui_propertieswidget.h"
 
+#ifdef Q_OS_MACOS
+#include "gui/macosstyle.h"
+#endif
+
 PropertiesWidget::PropertiesWidget(QWidget *parent)
     : QWidget(parent)
     , m_ui {new Ui::PropertiesWidget}
@@ -128,9 +132,26 @@ PropertiesWidget::PropertiesWidget(QWidget *parent)
     m_peerList = new PeerListWidget(this);
     m_ui->vBoxLayoutPeerPage->addWidget(m_peerList);
     // Tab bar
+#ifdef Q_OS_MACOS
+    m_tabBarContainer = new QWidget(this);
+    m_tabBarContainer->setObjectName(u"propTabBarContainer"_s);
+    m_tabBarContainer->setFixedHeight(34);
+    m_tabBar = new PropTabBar(m_tabBarContainer);
+    m_ui->verticalLayout->addWidget(m_tabBarContainer);
+
+    m_ui->scrollArea->setFrameShape(QFrame::NoFrame);
+    MacOSStyle::polishPropTabBarContainer(m_tabBarContainer);
+    MacOSStyle::polishDialogCards(m_ui->pageGeneral);
+    connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this]
+    {
+        MacOSStyle::polishPropTabBarContainer(m_tabBarContainer);
+        MacOSStyle::polishDialogCards(m_ui->pageGeneral);
+    });
+#else
     m_tabBar = new PropTabBar(nullptr);
     m_tabBar->setContentsMargins(0, 5, 0, 5);
     m_ui->verticalLayout->addLayout(m_tabBar);
+#endif
     connect(m_tabBar, &PropTabBar::tabChanged, m_ui->stackedProperties, &QStackedWidget::setCurrentIndex);
     connect(m_tabBar, &PropTabBar::tabChanged, this, &PropertiesWidget::saveSettings);
     connect(m_tabBar, &PropTabBar::visibilityToggled, this, &PropertiesWidget::setVisibility);
@@ -148,7 +169,9 @@ PropertiesWidget::PropertiesWidget(QWidget *parent)
 
 PropertiesWidget::~PropertiesWidget()
 {
+#ifndef Q_OS_MACOS
     delete m_tabBar;
+#endif
     delete m_ui;
 }
 
@@ -174,7 +197,11 @@ void PropertiesWidget::setVisibility(const bool visible)
 {
     if (!visible && (m_state == VISIBLE))
     {
+#ifdef Q_OS_MACOS
+        const int tabBarHeight = m_tabBarContainer->height();
+#else
         const int tabBarHeight = m_tabBar->geometry().height(); // take height before hiding
+#endif
         auto *hSplitter = static_cast<QSplitter *>(parentWidget());
         m_ui->stackedProperties->setVisible(false);
         m_slideSizes = hSplitter->sizes();

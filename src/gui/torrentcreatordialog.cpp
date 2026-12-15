@@ -50,7 +50,13 @@
 #include "base/utils/fs.h"
 #include "base/utils/misc.h"
 #include "ui_torrentcreatordialog.h"
+#include "uithememanager.h"
 #include "utils.h"
+
+#ifdef Q_OS_MACOS
+#include "macosstyle.h"
+#include "macutilities.h"
+#endif
 
 #define SETTINGS_KEY(name) u"TorrentCreator/" name
 
@@ -151,6 +157,17 @@ TorrentCreatorDialog::TorrentCreatorDialog(QWidget *parent, const Path &defaultP
     m_ui->checkOptimizeAlignment->hide();
 #else
     m_ui->widgetTorrentFormat->hide();
+#endif
+
+#ifdef Q_OS_MACOS
+    MacUtils::configureDialogWindow(this);
+    MacOSStyle::polishDialogCards(this);
+    m_ui->label_2->setMinimumHeight(34);
+    m_ui->label_2->setStyleSheet(u"border: 1px dashed rgba(128, 128, 128, 95); border-radius: 7px; padding: 6px;"_s);
+    connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this]
+    {
+        MacOSStyle::polishDialogCards(this);
+    });
 #endif
 }
 

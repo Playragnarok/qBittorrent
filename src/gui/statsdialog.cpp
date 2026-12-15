@@ -38,7 +38,13 @@
 #include "base/utils/misc.h"
 #include "base/utils/string.h"
 #include "ui_statsdialog.h"
+#include "uithememanager.h"
 #include "utils.h"
+
+#ifdef Q_OS_MACOS
+#include "macosstyle.h"
+#include "macutilities.h"
+#endif
 
 #define SETTINGS_KEY(name) u"StatisticsDialog/" name
 
@@ -62,6 +68,32 @@ StatsDialog::StatsDialog(QWidget *parent)
 
     if (const QSize dialogSize = m_storeDialogSize; dialogSize.isValid())
         resize(dialogSize);
+#ifdef Q_OS_MACOS
+    else
+        resize(400, 560);
+#endif
+
+#ifdef Q_OS_MACOS
+    MacUtils::configureDialogWindow(this);
+    MacOSStyle::polishDialogCards(this);
+    const auto valueLabels = {
+        m_ui->labelAlltimeUL, m_ui->labelAlltimeDL, m_ui->labelGlobalRatio,
+        m_ui->labelWaste, m_ui->labelPeers, m_ui->labelTotalBuf,
+        m_ui->labelWriteStarve, m_ui->labelReadStarve, m_ui->labelQueuedJobs,
+        m_ui->labelJobsTime, m_ui->labelQueuedBytes, m_ui->labelRequestLatency,
+        m_ui->labelQueuedTrackerAnnounces
+    };
+    for (QLabel *lbl : valueLabels)
+    {
+        QFont f = MacOSStyle::tabularNumbersFont(lbl->font());
+        f.setWeight(QFont::DemiBold);
+        lbl->setFont(f);
+    }
+    connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this]
+    {
+        MacOSStyle::polishDialogCards(this);
+    });
+#endif
 }
 
 StatsDialog::~StatsDialog()

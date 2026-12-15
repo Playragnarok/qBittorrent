@@ -70,9 +70,15 @@
 #include "filterpatternformatmenu.h"
 #include "lineedit.h"
 #include "torrenttagsdialog.h"
+#include "uithememanager.h"
 #include "utils.h"
 
 #include "ui_addnewtorrentdialog.h"
+
+#ifdef Q_OS_MACOS
+#include "macosstyle.h"
+#include "macutilities.h"
+#endif
 
 namespace
 {
@@ -266,6 +272,18 @@ AddNewTorrentDialog::AddNewTorrentDialog(const BitTorrent::TorrentDescriptor &to
     });
 
     setCurrentContext(std::make_shared<Context>(Context {torrentDescr, inParams}));
+
+#ifdef Q_OS_MACOS
+    m_ui->splitter->setHandleWidth(1);
+    MacUtils::configureDialogWindow(this);
+    MacOSStyle::polishDialogCards(this);
+    if (QPushButton *okButton = m_ui->buttonBox->button(QDialogButtonBox::Ok))
+        okButton->setDefault(true);
+    connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this]
+    {
+        MacOSStyle::polishDialogCards(this);
+    });
+#endif
 }
 
 AddNewTorrentDialog::~AddNewTorrentDialog()

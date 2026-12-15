@@ -89,6 +89,7 @@
 #endif
 
 #ifdef Q_OS_MACOS
+#include "macosstyle.h"
 #include "macutilities.h"
 #endif
 
@@ -177,20 +178,40 @@ OptionsDialog::OptionsDialog(IGUIApplication *app, QWidget *parent)
     m_ui->hsplitter->setCollapsible(1, false);
 
     // Main icons
-    m_ui->tabSelection->item(TAB_UI)->setIcon(UIThemeManager::instance()->getIcon(u"preferences-desktop"_s));
-    m_ui->tabSelection->item(TAB_BITTORRENT)->setIcon(UIThemeManager::instance()->getIcon(u"preferences-bittorrent"_s, u"preferences-system-network"_s));
-    m_ui->tabSelection->item(TAB_CONNECTION)->setIcon(UIThemeManager::instance()->getIcon(u"network-connect"_s, u"network-wired"_s));
-    m_ui->tabSelection->item(TAB_DOWNLOADS)->setIcon(UIThemeManager::instance()->getIcon(u"download"_s, u"folder-download"_s));
-    m_ui->tabSelection->item(TAB_SPEED)->setIcon(UIThemeManager::instance()->getIcon(u"speedometer"_s, u"chronometer"_s));
-    m_ui->tabSelection->item(TAB_RSS)->setIcon(UIThemeManager::instance()->getIcon(u"application-rss"_s, u"application-rss+xml"_s));
-    m_ui->tabSelection->item(TAB_SEARCH)->setIcon(UIThemeManager::instance()->getIcon(u"edit-find"_s));
+    const auto applySidebarIcons = [this]
+    {
+        auto *theme = UIThemeManager::instance();
+        m_ui->tabSelection->item(TAB_UI)->setIcon(theme->getIcon(u"preferences-desktop"_s));
+        m_ui->tabSelection->item(TAB_BITTORRENT)->setIcon(theme->getIcon(u"preferences-bittorrent"_s, u"preferences-system-network"_s));
+        m_ui->tabSelection->item(TAB_CONNECTION)->setIcon(theme->getIcon(u"network-connect"_s, u"network-wired"_s));
+        m_ui->tabSelection->item(TAB_DOWNLOADS)->setIcon(theme->getIcon(u"download"_s, u"folder-download"_s));
+        m_ui->tabSelection->item(TAB_SPEED)->setIcon(theme->getIcon(u"speedometer"_s, u"chronometer"_s));
+        m_ui->tabSelection->item(TAB_RSS)->setIcon(theme->getIcon(u"application-rss"_s, u"application-rss+xml"_s));
+        m_ui->tabSelection->item(TAB_SEARCH)->setIcon(theme->getIcon(u"edit-find"_s));
 #ifdef DISABLE_WEBUI
-    m_ui->tabSelection->item(TAB_WEBUI)->setHidden(true);
+        m_ui->tabSelection->item(TAB_WEBUI)->setHidden(true);
 #else
-    m_ui->tabSelection->item(TAB_WEBUI)->setIcon(UIThemeManager::instance()->getIcon(u"preferences-webui"_s, u"network-server"_s));
+        m_ui->tabSelection->item(TAB_WEBUI)->setIcon(theme->getIcon(u"preferences-webui"_s, u"network-server"_s));
 #endif
-    m_ui->tabSelection->item(TAB_ADVANCED)->setIcon(UIThemeManager::instance()->getIcon(u"preferences-advanced"_s, u"preferences-other"_s));
+        m_ui->tabSelection->item(TAB_ADVANCED)->setIcon(theme->getIcon(u"preferences-advanced"_s, u"preferences-other"_s));
+    };
+    applySidebarIcons();
 
+#ifdef Q_OS_MACOS
+    m_ui->hsplitter->setHandleWidth(1);
+    m_ui->verticalLayout_3->setContentsMargins(0, 0, 12, 12);
+    m_ui->verticalLayout_3->setSpacing(10);
+    m_ui->buttonBox->setContentsMargins(12, 0, 0, 0);
+    for (QScrollArea *area : asConst(m_ui->tabOption->findChildren<QScrollArea *>()))
+        area->setFrameShape(QFrame::NoFrame);
+
+    MacOSStyle::polishPreferencesDialog(this, m_ui->tabSelection, m_ui->tabOption);
+    connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this, applySidebarIcons]
+    {
+        applySidebarIcons();
+        MacOSStyle::polishPreferencesDialog(this, m_ui->tabSelection, m_ui->tabOption);
+    });
+#else
     // set uniform size for all icons
     int maxHeight = -1;
     for (int i = 0; i < m_ui->tabSelection->count(); ++i)
@@ -200,6 +221,7 @@ OptionsDialog::OptionsDialog(IGUIApplication *app, QWidget *parent)
         const QSize size(std::numeric_limits<int>::max(), static_cast<int>(maxHeight * 1.2));
         m_ui->tabSelection->item(i)->setSizeHint(size);
     }
+#endif
 
     connect(m_ui->tabSelection, &QListWidget::currentItemChanged, this, &ThisType::changePage);
 
@@ -239,6 +261,10 @@ OptionsDialog::OptionsDialog(IGUIApplication *app, QWidget *parent)
 
     if (const QSize dialogSize = m_storeDialogSize; dialogSize.isValid())
         resize(dialogSize);
+#ifdef Q_OS_MACOS
+    else
+        resize(880, 620);
+#endif
 }
 
 OptionsDialog::~OptionsDialog()

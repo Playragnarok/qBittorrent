@@ -34,11 +34,15 @@
 #import <UserNotifications/UserNotifications.h>
 #include <objc/message.h>
 
+#include <QColor>
 #include <QCoreApplication>
 #include <QMenu>
+#include <QObject>
 #include <QPixmap>
+#include <QPointer>
 #include <QSize>
 #include <QString>
+#include <QWidget>
 
 #include "base/logger.h"
 #include "base/path.h"
@@ -262,6 +266,153 @@ namespace MacUtils
             // Set it as the Window menu for the application
             // macOS will automatically populate it with the remaining standard window operations
             [NSApp setWindowsMenu:nsWindowMenu];
+        }
+    }
+
+    QColor systemAccentColor()
+    {
+        @autoreleasepool
+        {
+            if (@available(macOS 10.14, *))
+            {
+                NSColor *accent = [[NSColor controlAccentColor] colorUsingColorSpace:[NSColorSpace sRGBColorSpace]];
+                if (accent)
+                {
+                    return QColor::fromRgbF(accent.redComponent, accent.greenComponent, accent.blueComponent, accent.alphaComponent);
+                }
+            }
+
+            return QColor(0, 122, 255);
+        }
+    }
+
+    bool isDarkAppearance()
+    {
+        @autoreleasepool
+        {
+            if (@available(macOS 10.14, *))
+            {
+                NSAppearance *appearance = [NSApp effectiveAppearance];
+                NSAppearanceName match = [appearance bestMatchFromAppearancesWithNames:@[
+                    NSAppearanceNameAqua,
+                    NSAppearanceNameDarkAqua
+                ]];
+                return [match isEqualToString:NSAppearanceNameDarkAqua];
+            }
+
+            return false;
+        }
+    }
+
+    void configureMainWindow(QWidget *window)
+    {
+        if (!window)
+            return;
+
+        @autoreleasepool
+        {
+            NSView *nsView = reinterpret_cast<NSView *>(window->winId());
+            NSWindow *nsWindow = nsView ? [nsView window] : nil;
+            if (!nsWindow)
+                return;
+
+            if (@available(macOS 11.0, *))
+            {
+                nsWindow.toolbarStyle = NSWindowToolbarStyleUnified;
+                nsWindow.titlebarSeparatorStyle = NSTitlebarSeparatorStyleLine;
+            }
+            if (@available(macOS 10.12, *))
+                nsWindow.tabbingMode = NSWindowTabbingModeDisallowed;
+        }
+    }
+
+    void configureDialogWindow(QWidget *dialog)
+    {
+        if (!dialog)
+            return;
+
+        @autoreleasepool
+        {
+            NSView *nsView = reinterpret_cast<NSView *>(dialog->winId());
+            NSWindow *nsWindow = nsView ? [nsView window] : nil;
+            if (!nsWindow)
+                return;
+
+            if (@available(macOS 11.0, *))
+                nsWindow.titlebarSeparatorStyle = NSTitlebarSeparatorStyleLine;
+            if (@available(macOS 10.12, *))
+                nsWindow.tabbingMode = NSWindowTabbingModeDisallowed;
+        }
+    }
+
+    void applySidebarVibrancy(QWidget *sidebar, QWidget *contentWidget)
+    {
+        if (!sidebar)
+            return;
+
+        sidebar->setAttribute(Qt::WA_TranslucentBackground, true);
+        sidebar->setAutoFillBackground(false);
+        if (contentWidget)
+        {
+            contentWidget->setAttribute(Qt::WA_TranslucentBackground, true);
+            contentWidget->setAutoFillBackground(false);
+        }
+
+        @autoreleasepool
+        {
+            NSView *hostView = reinterpret_cast<NSView *>(sidebar->winId());
+            if (!hostView)
+                return;
+
+            NSView *contentView = contentWidget ? reinterpret_cast<NSView *>(contentWidget->winId()) : nil;
+
+            for (NSView *subview in hostView.subviews)
+            {
+                if ([subview isKindOfClass:[NSVisualEffectView class]])
+                {
+                    if (contentView && ([subview superview] == hostView))
+                        [hostView addSubview:contentView positioned:NSWindowAbove relativeTo:subview];
+                    return;
+                }
+            }
+
+            NSVisualEffectView *effectView = [[[NSVisualEffectView alloc] initWithFrame:hostView.bounds] autorelease];
+            effectView.autoresizingMask = (NSViewWidthSizable | NSViewHeightSizable);
+            if (@available(macOS 10.14, *))
+                effectView.material = NSVisualEffectMaterialSidebar;
+            effectView.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+            effectView.state = NSVisualEffectStateFollowsWindowActiveState;
+
+            if (contentView && ([contentView superview] == hostView))
+                [hostView addSubview:effectView positioned:NSWindowBelow relativeTo:contentView];
+            else
+                [hostView addSubview:effectView positioned:NSWindowBelow relativeTo:nil];
+        }
+    }
+
+    void observeSystemColorsChanged(QObject *receiver, const std::function<void ()> &callback)
+    {
+        if (!receiver || !callback)
+            return;
+
+        @autoreleasepool
+        {
+            const QPointer<QObject> guard {receiver};
+            id token = [[[NSNotificationCenter defaultCenter]
+                addObserverForName:NSSystemColorsDidChangeNotification
+                            object:nil
+                             queue:[NSOperationQueue mainQueue]
+                        usingBlock:^(NSNotification *)
+                        {
+                            if (guard)
+                                callback();
+                        }] retain];
+
+            QObject::connect(receiver, &QObject::destroyed, receiver, [token]()
+            {
+                [[NSNotificationCenter defaultCenter] removeObserver:token];
+                [token release];
+            });
         }
     }
 }

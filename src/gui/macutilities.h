@@ -28,14 +28,19 @@
 
 #pragma once
 
+#include <functional>
+
 #include <objc/objc.h>
 
 #include "base/pathfwd.h"
 
+class QColor;
 class QMenu;
+class QObject;
 class QPixmap;
 class QSize;
 class QString;
+class QWidget;
 
 namespace MacUtils
 {
@@ -54,4 +59,11 @@ namespace MacUtils
     void setBadgeLabelText(const QString &text);
 
     void setupWindowMenu(QMenu *windowMenu);
+
+    QColor systemAccentColor();
+    bool isDarkAppearance();
+    void configureMainWindow(QWidget *window);
+    void configureDialogWindow(QWidget *dialog);
+    void applySidebarVibrancy(QWidget *sidebar, QWidget *contentWidget = nullptr);
+    void observeSystemColorsChanged(QObject *receiver, const std::function<void ()> &callback);
 }

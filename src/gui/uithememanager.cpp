@@ -31,6 +31,7 @@
 #include "uithememanager.h"
 
 #include <QApplication>
+#include <QFile>
 #include <QPalette>
 #include <QPixmapCache>
 #include <QResource>
@@ -42,6 +43,11 @@
 #include "base/profile.h"
 #include "base/preferences.h"
 #include "uithemecommon.h"
+
+#ifdef Q_OS_MACOS
+#include "macosstyle.h"
+#include "macutilities.h"
+#endif
 
 #ifdef Q_OS_WIN
 #include "base/utils/reg.h"
@@ -99,6 +105,12 @@ UIThemeManager::UIThemeManager()
     applyColorScheme();
 
     connect(QApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, &UIThemeManager::onColorSchemeChanged);
+#ifdef Q_OS_MACOS
+    MacUtils::observeSystemColorsChanged(this, [this]
+    {
+        onColorSchemeChanged();
+    });
+#endif
 
     if (m_useCustomTheme)
     {
@@ -182,6 +194,10 @@ void UIThemeManager::applyStyleSheet() const
 
 void UIThemeManager::onColorSchemeChanged()
 {
+    m_icons.clear();
+    m_darkModeIcons.clear();
+    QPixmapCache::clear();
+
     emit themeChanged();
 
     // workaround to refresh styled controls once color scheme is changed
@@ -195,6 +211,39 @@ QIcon UIThemeManager::getIcon(const QString &iconId, [[maybe_unused]] const QStr
     const auto iter = icons.find(iconId);
     if (iter != icons.end())
         return *iter;
+
+#ifdef Q_OS_MACOS
+    if (!m_useCustomTheme)
+    {
+        const auto resolveMacIcon = [](const QString &id) -> QIcon
+        {
+            if (id.isEmpty())
+                return {};
+
+            const QString templatePath = u":/icons/macos/template/%1.svg"_s.arg(id);
+            if (QFile::exists(templatePath))
+                return MacOSStyle::createTemplateIcon(templatePath);
+
+            const QString semanticPath = u":/icons/macos/semantic/%1.svg"_s.arg(id);
+            if (QFile::exists(semanticPath))
+                return QIcon(semanticPath);
+
+            return {};
+        };
+
+        if (QIcon macIcon = resolveMacIcon(iconId); !macIcon.isNull())
+        {
+            icons[iconId] = macIcon;
+            return macIcon;
+        }
+
+        if (QIcon macFallback = resolveMacIcon(fallback); !macFallback.isNull())
+        {
+            icons[iconId] = macFallback;
+            return macFallback;
+        }
+    }
+#endif
 
 #if (defined(Q_OS_UNIX) && !defined(Q_OS_MACOS))
     // Don't cache system icons because users might change them at run time
@@ -277,6 +326,52 @@ QPixmap UIThemeManager::getScaledPixmap(const QString &iconId, const int height)
 
 QColor UIThemeManager::getColor(const QString &id) const
 {
+#ifdef Q_OS_MACOS
+    if (!m_useCustomTheme)
+    {
+        if ((id == u"ProgressBar"_s) || (id == u"PiecesBar.Piece"_s))
+            return MacOSStyle::accentColor();
+
+        if (id == u"PiecesBar.PartialPiece"_s)
+        {
+            QColor c = MacOSStyle::accentColor();
+            c.setAlpha(135);
+            return c;
+        }
+
+        if (id == u"PiecesBar.MissingPiece"_s)
+            return MacOSStyle::isDarkMode() ? QColor(58, 58, 60) : QColor(229, 229, 234);
+
+        if (id == u"PiecesBar.Border"_s)
+            return MacOSStyle::cardBorderColor();
+
+        static const QHash<QString, BitTorrent::TorrentState> transferStateMap =
+        {
+            {u"TransferList.Downloading"_s, BitTorrent::TorrentState::Downloading},
+            {u"TransferList.StalledDownloading"_s, BitTorrent::TorrentState::StalledDownloading},
+            {u"TransferList.DownloadingMetadata"_s, BitTorrent::TorrentState::DownloadingMetadata},
+            {u"TransferList.ForcedDownloadingMetadata"_s, BitTorrent::TorrentState::ForcedDownloadingMetadata},
+            {u"TransferList.ForcedDownloading"_s, BitTorrent::TorrentState::ForcedDownloading},
+            {u"TransferList.Uploading"_s, BitTorrent::TorrentState::Uploading},
+            {u"TransferList.StalledUploading"_s, BitTorrent::TorrentState::StalledUploading},
+            {u"TransferList.ForcedUploading"_s, BitTorrent::TorrentState::ForcedUploading},
+            {u"TransferList.QueuedDownloading"_s, BitTorrent::TorrentState::QueuedDownloading},
+            {u"TransferList.QueuedUploading"_s, BitTorrent::TorrentState::QueuedUploading},
+            {u"TransferList.CheckingDownloading"_s, BitTorrent::TorrentState::CheckingDownloading},
+            {u"TransferList.CheckingUploading"_s, BitTorrent::TorrentState::CheckingUploading},
+            {u"TransferList.CheckingResumeData"_s, BitTorrent::TorrentState::CheckingResumeData},
+            {u"TransferList.StoppedDownloading"_s, BitTorrent::TorrentState::StoppedDownloading},
+            {u"TransferList.StoppedUploading"_s, BitTorrent::TorrentState::StoppedUploading},
+            {u"TransferList.Moving"_s, BitTorrent::TorrentState::Moving},
+            {u"TransferList.MissingFiles"_s, BitTorrent::TorrentState::MissingFiles},
+            {u"TransferList.Error"_s, BitTorrent::TorrentState::Error}
+        };
+
+        if (const auto it = transferStateMap.constFind(id); it != transferStateMap.cend())
+            return MacOSStyle::statusColor(it.value());
+    }
+#endif
+
     const QColor color = m_themeSource->getColor(id, (isDarkTheme() ? ColorMode::Dark : ColorMode::Light));
     return color;
 }

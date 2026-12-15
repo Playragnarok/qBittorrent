@@ -31,9 +31,14 @@
 #include <QCheckBox>
 #include <QFont>
 #include <QPainter>
+#include <QPainterPath>
 #include <QString>
 #include <QStyleOptionViewItem>
 #include <QVBoxLayout>
+
+#ifdef Q_OS_MACOS
+#include "macosstyle.h"
+#endif
 
 namespace
 {
@@ -47,6 +52,37 @@ namespace
         {
             QPainter painter {this};
 
+#ifdef Q_OS_MACOS
+            painter.setRenderHint(QPainter::Antialiasing, true);
+
+            const QColor headerColor = MacOSStyle::secondaryTextColor();
+            QFont f = font();
+            painter.setFont(f);
+
+            const int chevronX = 14;
+            const int chevronY = height() / 2;
+            QPainterPath chevron;
+            if (isChecked())
+            {
+                chevron.moveTo(chevronX - 3.5, chevronY - 1.5);
+                chevron.lineTo(chevronX, chevronY + 2.0);
+                chevron.lineTo(chevronX + 3.5, chevronY - 1.5);
+            }
+            else
+            {
+                chevron.moveTo(chevronX - 1.5, chevronY - 3.5);
+                chevron.lineTo(chevronX + 2.0, chevronY);
+                chevron.lineTo(chevronX - 1.5, chevronY + 3.5);
+            }
+
+            QPen pen {headerColor, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin};
+            painter.setPen(pen);
+            painter.drawPath(chevron);
+
+            const QRect textRect {24, 0, std::max(0, width() - 30), height()};
+            painter.setPen(headerColor);
+            painter.drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter, text());
+#else
             QStyleOptionViewItem indicatorOption;
             indicatorOption.initFrom(this);
             indicatorOption.rect = style()->subElementRect(QStyle::SE_CheckBoxIndicator, &indicatorOption, this);
@@ -58,6 +94,7 @@ namespace
             initStyleOption(&labelOption);
             labelOption.rect = style()->subElementRect(QStyle::SE_CheckBoxContents, &labelOption, this);
             style()->drawControl(QStyle::CE_CheckBoxLabel, &labelOption, &painter, this);
+#endif
         }
     };
 }
@@ -68,13 +105,26 @@ TransferListFiltersWidgetItem::TransferListFiltersWidgetItem(const QString &capt
     , m_filterWidget {filterWidget}
 {
     QFont font;
+#ifdef Q_OS_MACOS
+    font.setPointSizeF(11.0);
+    font.setWeight(QFont::DemiBold);
+    m_caption->setFont(font);
+    m_caption->setFixedHeight(22);
+    m_caption->setCursor(Qt::PointingHandCursor);
+#else
     font.setBold(true);
     font.setCapitalization(QFont::AllUppercase);
     m_caption->setFont(font);
+#endif
 
     auto *layout = new QVBoxLayout(this);
+#ifdef Q_OS_MACOS
+    layout->setContentsMargins(0, 6, 0, 2);
+    layout->setSpacing(3);
+#else
     layout->setContentsMargins(0, 2, 0, 0);
     layout->setSpacing(2);
+#endif
     layout->setAlignment(Qt::AlignLeft | Qt::AlignTop);
     layout->addWidget(m_caption);
     layout->addWidget(m_filterWidget);

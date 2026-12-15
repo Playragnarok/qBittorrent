@@ -39,6 +39,10 @@
 #include "base/global.h"
 #include "uithememanager.h"
 
+#ifdef Q_OS_MACOS
+#include "macosstyle.h"
+#endif
+
 using namespace std::chrono_literals;
 
 namespace
@@ -57,9 +61,12 @@ LineEdit::LineEdit(QWidget *parent)
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 
 #ifdef Q_OS_MACOS
-    QPalette pal = palette();
-    pal.setBrush(QPalette::Base, Qt::transparent);
-    setPalette(pal);
+    setAttribute(Qt::WA_MacShowFocusRect, false);
+    MacOSStyle::polishSearchEdit(this);
+    connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this]
+    {
+        MacOSStyle::polishSearchEdit(this);
+    });
 #endif
 
     m_delayedTextChangedTimer->setSingleShot(true);

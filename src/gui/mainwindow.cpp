@@ -113,6 +113,7 @@
 #ifdef Q_OS_MACOS
 #include "macosdockbadge/badger.h"
 #include "macosstatusitem/statusitem.h"
+#include "macosstyle.h"
 #include "macutilities.h"
 #endif
 #if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
@@ -174,32 +175,37 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
 
     addToolbarContextMenu();
 
-    m_ui->actionOpen->setIcon(UIThemeManager::instance()->getIcon(u"list-add"_s));
-    m_ui->actionDownloadFromURL->setIcon(UIThemeManager::instance()->getIcon(u"insert-link"_s));
-    m_ui->actionSetGlobalSpeedLimits->setIcon(UIThemeManager::instance()->getIcon(u"speedometer"_s));
-    m_ui->actionCreateTorrent->setIcon(UIThemeManager::instance()->getIcon(u"torrent-creator"_s, u"document-edit"_s));
-    m_ui->actionAbout->setIcon(UIThemeManager::instance()->getIcon(u"help-about"_s));
-    m_ui->actionStatistics->setIcon(UIThemeManager::instance()->getIcon(u"view-statistics"_s));
-    m_ui->actionTopQueuePos->setIcon(UIThemeManager::instance()->getIcon(u"go-top"_s));
-    m_ui->actionIncreaseQueuePos->setIcon(UIThemeManager::instance()->getIcon(u"go-up"_s));
-    m_ui->actionDecreaseQueuePos->setIcon(UIThemeManager::instance()->getIcon(u"go-down"_s));
-    m_ui->actionBottomQueuePos->setIcon(UIThemeManager::instance()->getIcon(u"go-bottom"_s));
-    m_ui->actionDelete->setIcon(UIThemeManager::instance()->getIcon(u"list-remove"_s));
-    m_ui->actionDocumentation->setIcon(UIThemeManager::instance()->getIcon(u"help-contents"_s));
-    m_ui->actionDonateMoney->setIcon(UIThemeManager::instance()->getIcon(u"wallet-open"_s));
-    m_ui->actionExit->setIcon(UIThemeManager::instance()->getIcon(u"application-exit"_s));
-    m_ui->actionLock->setIcon(UIThemeManager::instance()->getIcon(u"object-locked"_s));
-    m_ui->actionOptions->setIcon(UIThemeManager::instance()->getIcon(u"configure"_s, u"preferences-system"_s));
-    m_ui->actionStart->setIcon(UIThemeManager::instance()->getIcon(u"torrent-start"_s, u"media-playback-start"_s));
-    m_ui->actionStop->setIcon(UIThemeManager::instance()->getIcon(u"torrent-stop"_s, u"media-playback-pause"_s));
-    m_ui->actionPauseSession->setIcon(UIThemeManager::instance()->getIcon(u"pause-session"_s, u"media-playback-pause"_s));
-    m_ui->actionResumeSession->setIcon(UIThemeManager::instance()->getIcon(u"torrent-start"_s, u"media-playback-start"_s));
-    m_ui->menuAutoShutdownOnDownloadsCompletion->setIcon(UIThemeManager::instance()->getIcon(u"task-complete"_s, u"application-exit"_s));
-    m_ui->actionManageCookies->setIcon(UIThemeManager::instance()->getIcon(u"browser-cookies"_s, u"preferences-web-browser-cookies"_s));
-    m_ui->actionManagePlugins->setIcon(UIThemeManager::instance()->getIcon(u"plugins"_s));
-    m_ui->menuLog->setIcon(UIThemeManager::instance()->getIcon(u"help-contents"_s));
-    m_ui->actionCheckForUpdates->setIcon(UIThemeManager::instance()->getIcon(u"view-refresh"_s));
-    m_ui->actionOpenDestinationFolder->setIcon(UIThemeManager::instance()->getIcon(u"directory"_s, u"folder"_s));
+    const auto applyActionIcons = [this]
+    {
+        auto *theme = UIThemeManager::instance();
+        m_ui->actionOpen->setIcon(theme->getIcon(u"list-add"_s));
+        m_ui->actionDownloadFromURL->setIcon(theme->getIcon(u"insert-link"_s));
+        m_ui->actionSetGlobalSpeedLimits->setIcon(theme->getIcon(u"speedometer"_s));
+        m_ui->actionCreateTorrent->setIcon(theme->getIcon(u"torrent-creator"_s, u"document-edit"_s));
+        m_ui->actionAbout->setIcon(theme->getIcon(u"help-about"_s));
+        m_ui->actionStatistics->setIcon(theme->getIcon(u"view-statistics"_s));
+        m_ui->actionTopQueuePos->setIcon(theme->getIcon(u"go-top"_s));
+        m_ui->actionIncreaseQueuePos->setIcon(theme->getIcon(u"go-up"_s));
+        m_ui->actionDecreaseQueuePos->setIcon(theme->getIcon(u"go-down"_s));
+        m_ui->actionBottomQueuePos->setIcon(theme->getIcon(u"go-bottom"_s));
+        m_ui->actionDelete->setIcon(theme->getIcon(u"list-remove"_s));
+        m_ui->actionDocumentation->setIcon(theme->getIcon(u"help-contents"_s));
+        m_ui->actionDonateMoney->setIcon(theme->getIcon(u"wallet-open"_s));
+        m_ui->actionExit->setIcon(theme->getIcon(u"application-exit"_s));
+        m_ui->actionLock->setIcon(theme->getIcon(u"object-locked"_s));
+        m_ui->actionOptions->setIcon(theme->getIcon(u"configure"_s, u"preferences-system"_s));
+        m_ui->actionStart->setIcon(theme->getIcon(u"torrent-start"_s, u"media-playback-start"_s));
+        m_ui->actionStop->setIcon(theme->getIcon(u"torrent-stop"_s, u"media-playback-pause"_s));
+        m_ui->actionPauseSession->setIcon(theme->getIcon(u"pause-session"_s, u"media-playback-pause"_s));
+        m_ui->actionResumeSession->setIcon(theme->getIcon(u"torrent-start"_s, u"media-playback-start"_s));
+        m_ui->menuAutoShutdownOnDownloadsCompletion->setIcon(theme->getIcon(u"task-complete"_s, u"application-exit"_s));
+        m_ui->actionManageCookies->setIcon(theme->getIcon(u"browser-cookies"_s, u"preferences-web-browser-cookies"_s));
+        m_ui->actionManagePlugins->setIcon(theme->getIcon(u"plugins"_s));
+        m_ui->menuLog->setIcon(theme->getIcon(u"help-contents"_s));
+        m_ui->actionCheckForUpdates->setIcon(theme->getIcon(u"view-refresh"_s));
+        m_ui->actionOpenDestinationFolder->setIcon(theme->getIcon(u"directory"_s, u"folder"_s));
+    };
+    applyActionIcons();
 
     m_ui->actionPauseSession->setVisible(!BitTorrent::Session::instance()->isPaused());
     m_ui->actionResumeSession->setVisible(BitTorrent::Session::instance()->isPaused());
@@ -236,6 +242,10 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     auto *hSplitter = new QSplitter(Qt::Vertical, this);
     hSplitter->setChildrenCollapsible(false);
     hSplitter->setFrameShape(QFrame::NoFrame);
+#ifdef Q_OS_MACOS
+    m_splitter->setHandleWidth(1);
+    hSplitter->setHandleWidth(1);
+#endif
 
     // Torrent filter
     auto *columnFilterSpacer = new QWidget;
@@ -243,18 +253,31 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
 
     m_columnFilterEdit = new LineEdit;
     m_columnFilterEdit->setContextMenuPolicy(Qt::CustomContextMenu);
+#ifdef Q_OS_MACOS
+    m_columnFilterEdit->setFixedWidth(205);
+#else
     m_columnFilterEdit->setFixedWidth(200);
+#endif
     m_columnFilterEdit->setPlaceholderText(tr("Filter torrents..."));
     m_columnFilterEdit->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     connect(m_columnFilterEdit, &QWidget::customContextMenuRequested, this, &MainWindow::showFilterContextMenu);
 
     m_columnFilterComboBox = new QComboBox;
+#ifdef Q_OS_MACOS
+    m_columnFilterComboBox->setFixedHeight(26);
+#endif
 
     auto *columnFilterLabel = new QLabel(tr("Filter by:"));
     columnFilterLabel->setBuddy(m_columnFilterComboBox);
+#ifdef Q_OS_MACOS
+    columnFilterLabel->hide();
+#endif
 
     QHBoxLayout *columnFilterLayout = new QHBoxLayout;
     columnFilterLayout->setContentsMargins(0, 0, 0, 0);
+#ifdef Q_OS_MACOS
+    columnFilterLayout->setSpacing(6);
+#endif
     columnFilterLayout->addWidget(columnFilterSpacer);
     columnFilterLayout->addWidget(m_columnFilterEdit);
     columnFilterLayout->addWidget(columnFilterLabel, 0);
@@ -304,8 +327,8 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     connect(m_splitter, &QSplitter::splitterMoved, this, &MainWindow::saveSplitterSettings);
 
 #ifdef Q_OS_MACOS
-    // Increase top spacing to avoid tab overlapping
-    m_ui->centralWidgetLayout->addSpacing(8);
+    m_ui->centralWidgetLayout->setContentsMargins(0, 0, 0, 0);
+    m_ui->centralWidgetLayout->setSpacing(0);
 #endif
 
     m_ui->centralWidgetLayout->addWidget(m_tabs);
@@ -314,24 +337,40 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     m_queueSeparatorMenu = m_ui->menuEdit->insertSeparator(m_ui->actionTopQueuePos);
 
 #ifdef Q_OS_MACOS
+    QList<QWidget *> macToolbarSeparators;
     for (QAction *action : asConst(m_ui->toolBar->actions()))
     {
         if (action->isSeparator())
         {
             auto *line = new QWidget(this);
             line->setAutoFillBackground(true);
-            line->setFixedWidth(1);
+            line->setFixedSize(1, 18);
 
             QPalette pal = line->palette();
-            pal.setColor(QPalette::Window, palette().color(QPalette::Mid));
+            pal.setColor(QPalette::Window, MacOSStyle::hairlineColor());
             line->setPalette(pal);
 
             QAction *widgetAction = m_ui->toolBar->insertWidget(action, line);
             m_ui->toolBar->removeAction(action);
+            macToolbarSeparators.append(line);
             if (action == m_queueSeparator)
                 m_queueSeparator = widgetAction;
         }
     }
+
+    MacOSStyle::polishToolBar(m_ui->toolBar);
+    connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this, applyActionIcons, macToolbarSeparators]
+    {
+        applyActionIcons();
+        MacOSStyle::polishToolBar(m_ui->toolBar);
+        const QColor sepColor = MacOSStyle::hairlineColor();
+        for (QWidget *line : macToolbarSeparators)
+        {
+            QPalette pal = line->palette();
+            pal.setColor(QPalette::Window, sepColor);
+            line->setPalette(pal);
+        }
+    });
 #endif // Q_OS_MACOS
 
     // Transfer list slots
@@ -396,6 +435,7 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
 
 #ifdef Q_OS_MACOS
     setUnifiedTitleAndToolBarOnMac(true);
+    MacUtils::configureMainWindow(this);
 #endif
 
     // View settings

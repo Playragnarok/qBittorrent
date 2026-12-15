@@ -314,6 +314,8 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Darwin")
         macosstatusitem/itemview.mm
         macosstatusitem/statusitem.h
         macosstatusitem/statusitem.mm
+        macosstyle.cpp
+        macosstyle.h
         macutilities.h
         macutilities.mm
         powermanagement/inhibitormacos.cpp
@@ -323,6 +325,7 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     )
     target_link_libraries(qbt_gui PRIVATE
         objc
+        Qt::Svg
         "-framework UserNotifications"
     )
 endif()
