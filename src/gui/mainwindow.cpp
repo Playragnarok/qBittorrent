@@ -72,6 +72,7 @@
 #include "base/preferences.h"
 #include "base/rss/rss_folder.h"
 #include "base/rss/rss_session.h"
+#include "base/torrentfilter.h"
 #include "base/utils/foreignapps.h"
 #include "base/utils/fs.h"
 #include "base/utils/misc.h"
@@ -238,13 +239,8 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     connect(m_tabs.data(), &QTabWidget::currentChanged, this, &MainWindow::tabChanged);
 
     m_splitter = new QSplitter(Qt::Horizontal, this);
-
-    auto *hSplitter = new QSplitter(Qt::Vertical, this);
-    hSplitter->setChildrenCollapsible(false);
-    hSplitter->setFrameShape(QFrame::NoFrame);
 #ifdef Q_OS_MACOS
     m_splitter->setHandleWidth(1);
-    hSplitter->setHandleWidth(1);
 #endif
 
     // Torrent filter
@@ -285,7 +281,7 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
 
     m_columnFilterWidget = new QWidget(this);
     m_columnFilterWidget->setLayout(columnFilterLayout);
-    m_columnFilterAction = m_ui->toolBar->insertWidget(m_ui->actionLock, m_columnFilterWidget);
+    m_columnFilterAction = m_ui->toolBar->addWidget(m_columnFilterWidget);
 
     auto *spacer = new QWidget(this);
     spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -294,16 +290,7 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     // Transfer List tab
     m_transferListWidget = new TransferListWidget(app, this);
     m_transferListWidget->setAccessibleName(tr("Transfers"));
-    m_propertiesWidget = new PropertiesWidget(hSplitter);
-    connect(m_transferListWidget, &TransferListWidget::currentTorrentChanged, m_propertiesWidget, &PropertiesWidget::loadTorrentInfos);
-    connect(m_propertiesWidget, &PropertiesWidget::openAdvancedSettingsLinkActivated, this, [this]
-    {
-        on_actionOptions_triggered();
-        m_options->showSpeedWidgetSetting();
-    });
-    hSplitter->addWidget(m_transferListWidget);
-    hSplitter->addWidget(m_propertiesWidget);
-    m_splitter->addWidget(hSplitter);
+    m_splitter->addWidget(m_transferListWidget);
     m_splitter->setCollapsible(0, false);
     m_tabs->addTab(m_splitter,
 #ifndef Q_OS_MACOS
@@ -323,7 +310,6 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     }
     connect(m_columnFilterComboBox, &QComboBox::currentIndexChanged, this, &MainWindow::applyTransferListFilter);
     connect(m_columnFilterEdit, &LineEdit::textUpdated, this, &MainWindow::applyTransferListFilter);
-    connect(hSplitter, &QSplitter::splitterMoved, this, &MainWindow::saveSettings);
     connect(m_splitter, &QSplitter::splitterMoved, this, &MainWindow::saveSplitterSettings);
 
 #ifdef Q_OS_MACOS
@@ -561,19 +547,12 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     }
 #endif
 
-    const bool isFiltersSidebarVisible = pref->isFiltersSidebarVisible();
-    m_ui->actionShowFiltersSidebar->setChecked(isFiltersSidebarVisible);
-    if (isFiltersSidebarVisible)
-    {
-        showFiltersSidebar(true);
-    }
-    else
-    {
-        m_transferListWidget->applyStatusFilter(pref->getTransSelFilter());
-        m_transferListWidget->applyCategoryFilter(QString());
-        m_transferListWidget->applyTagFilter(std::nullopt);
-        m_transferListWidget->applyTrackerFilter({});
-    }
+    m_ui->actionShowFiltersSidebar->setVisible(false);
+    m_ui->actionShowFiltersSidebar->setChecked(false);
+    m_transferListWidget->applyStatusFilter(TorrentFilter::All);
+    m_transferListWidget->applyCategoryFilter(QString());
+    m_transferListWidget->applyTagFilter(std::nullopt);
+    m_transferListWidget->applyTrackerFilter({});
 
     // Start watching the executable for updates
     m_executableWatcher = new QFileSystemWatcher(this);
@@ -638,8 +617,13 @@ void MainWindow::setTitleSuffix(const QString &suffix)
 {
     const auto emDash = QChar(0x2014);
     const QString separator = u' ' + emDash + u' ';
+#ifdef Q_OS_MACOS
+    m_windowTitle = u"qBittorrent For MacOS"_s
+        + (!suffix.isEmpty() ? (separator + suffix) : QString());
+#else
     m_windowTitle = QStringLiteral("qBittorrent " QBT_VERSION)
         + (!suffix.isEmpty() ? (separator + suffix) : QString());
+#endif
 
     refreshWindowTitle();
 }
@@ -862,7 +846,7 @@ void MainWindow::displaySearchTab(bool enable)
 
 void MainWindow::toggleFocusBetweenLineEdits()
 {
-    if (m_columnFilterEdit->hasFocus() && (m_propertiesWidget->tabBar()->currentIndex() == PropTabBar::FilesTab))
+    if (m_propertiesWidget && m_columnFilterEdit->hasFocus() && (m_propertiesWidget->tabBar()->currentIndex() == PropTabBar::FilesTab))
     {
         m_propertiesWidget->contentFilterLine()->setFocus();
         m_propertiesWidget->contentFilterLine()->selectAll();
@@ -891,7 +875,8 @@ void MainWindow::tabChanged([[maybe_unused]] const int newTab)
     if (m_tabs->currentWidget() == m_splitter)
     {
         qDebug("Changed tab to transfer list, refreshing the list");
-        m_propertiesWidget->loadDynamicData();
+        if (m_propertiesWidget)
+            m_propertiesWidget->loadDynamicData();
         m_columnFilterAction->setVisible(true);
         return;
     }
@@ -908,7 +893,8 @@ void MainWindow::saveSettings() const
 {
     auto *pref = Preferences::instance();
     pref->setMainGeometry(saveGeometry());
-    m_propertiesWidget->saveSettings();
+    if (m_propertiesWidget)
+        m_propertiesWidget->saveSettings();
 }
 
 void MainWindow::saveSplitterSettings() const
@@ -1207,11 +1193,12 @@ void MainWindow::showEvent(QShowEvent *e)
 
         if (m_neverShown)
         {
-            m_propertiesWidget->readSettings();
+            if (m_propertiesWidget)
+                m_propertiesWidget->readSettings();
             m_neverShown = false;
         }
 
-        if (currentTabWidget() == m_transferListWidget)
+        if (m_propertiesWidget && (currentTabWidget() == m_transferListWidget))
             m_propertiesWidget->loadDynamicData();
 
         // Make sure the window is initially centered
@@ -1447,21 +1434,9 @@ void MainWindow::showStatusBar(bool show)
 
 void MainWindow::showFiltersSidebar(const bool show)
 {
-    if (show && !m_transferListFiltersWidget)
+    Q_UNUSED(show);
+    if (m_transferListFiltersWidget)
     {
-        m_transferListFiltersWidget = new TransferListFiltersWidget(m_splitter, m_transferListWidget, isDownloadTrackerFavicon());
-        m_splitter->insertWidget(0, m_transferListFiltersWidget);
-        m_splitter->setCollapsible(0, true);
-        // From https://doc.qt.io/qt-5/qsplitter.html#setSizes:
-        // Instead, any additional/missing space is distributed amongst the widgets
-        // according to the relative weight of the sizes.
-        m_splitter->setStretchFactor(0, 0);
-        m_splitter->setStretchFactor(1, 1);
-        m_splitter->setSizes({Preferences::instance()->getFiltersSidebarWidth()});
-    }
-    else if (!show && m_transferListFiltersWidget)
-    {
-        saveSplitterSettings();
         delete m_transferListFiltersWidget;
         m_transferListFiltersWidget = nullptr;
     }
@@ -1486,9 +1461,12 @@ void MainWindow::loadPreferences()
     showStatusBar(pref->isStatusbarDisplayed());
 
     m_transferListWidget->setAlternatingRowColors(pref->useAlternatingRowColors());
-    m_propertiesWidget->getFilesList()->setAlternatingRowColors(pref->useAlternatingRowColors());
-    m_propertiesWidget->getTrackerList()->setAlternatingRowColors(pref->useAlternatingRowColors());
-    m_propertiesWidget->getPeerList()->setAlternatingRowColors(pref->useAlternatingRowColors());
+    if (m_propertiesWidget)
+    {
+        m_propertiesWidget->getFilesList()->setAlternatingRowColors(pref->useAlternatingRowColors());
+        m_propertiesWidget->getTrackerList()->setAlternatingRowColors(pref->useAlternatingRowColors());
+        m_propertiesWidget->getPeerList()->setAlternatingRowColors(pref->useAlternatingRowColors());
+    }
 
     // Queueing System
     if (BitTorrent::Session::instance()->isQueueingSystemEnabled())
@@ -1519,7 +1497,8 @@ void MainWindow::loadPreferences()
     }
 
     // Torrent properties
-    m_propertiesWidget->reloadPreferences();
+    if (m_propertiesWidget)
+        m_propertiesWidget->reloadPreferences();
 
 #if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
     if (pref->isUpdateCheckEnabled())
@@ -1572,7 +1551,7 @@ void MainWindow::loadSessionStats()
 
 void MainWindow::reloadTorrentStats(const QList<BitTorrent::Torrent *> &torrents)
 {
-    if (currentTabWidget() == m_transferListWidget)
+    if (m_propertiesWidget && (currentTabWidget() == m_transferListWidget))
     {
         if (torrents.contains(m_propertiesWidget->getCurrentTorrent()))
             m_propertiesWidget->loadDynamicData();

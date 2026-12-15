@@ -114,6 +114,20 @@ namespace
         for (const BitTorrent::Torrent *torrent : torrents)
             session->removeTorrent(torrent->id(), removeOption);
     }
+
+    bool isRemovedColumn(const int column)
+    {
+        switch (column)
+        {
+        case TransferListModel::TR_CATEGORY:
+        case TransferListModel::TR_TAGS:
+        case TransferListModel::TR_AVAILABILITY:
+        case TransferListModel::TR_SUPER_SEEDING:
+            return true;
+        default:
+            return false;
+        }
+    }
 }
 
 TransferListWidget::TransferListWidget(IGUIApplication *app, QWidget *parent)
@@ -708,6 +722,8 @@ void TransferListWidget::displayColumnHeaderMenu()
 
     for (int i = 0; i < TransferListModel::NB_COLUMNS; ++i)
     {
+        if (isRemovedColumn(i))
+            continue;
         if (!BitTorrent::Session::instance()->isQueueingSystemEnabled() && (i == TransferListModel::TR_QUEUE_POSITION))
             continue;
 
@@ -1419,7 +1435,12 @@ void TransferListWidget::saveSettings()
 
 bool TransferListWidget::loadSettings()
 {
-    return header()->restoreState(Preferences::instance()->getTransHeaderState());
+    const bool loaded = header()->restoreState(Preferences::instance()->getTransHeaderState());
+    setColumnHidden(TransferListModel::TR_CATEGORY, true);
+    setColumnHidden(TransferListModel::TR_TAGS, true);
+    setColumnHidden(TransferListModel::TR_AVAILABILITY, true);
+    setColumnHidden(TransferListModel::TR_SUPER_SEEDING, true);
+    return loaded;
 }
 
 void TransferListWidget::dragEnterEvent(QDragEnterEvent *event)

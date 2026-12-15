@@ -114,7 +114,6 @@
     <addaction name="separator"/>
     <addaction name="actionTopToolBar"/>
     <addaction name="actionShowStatusbar"/>
-    <addaction name="actionShowFiltersSidebar"/>
     <addaction name="actionSpeedInTitleBar"/>
     <addaction name="separator"/>
     <addaction name="actionSearchWidget"/>
@@ -122,8 +121,6 @@
     <addaction name="menuLog"/>
     <addaction name="separator"/>
     <addaction name="actionStatistics"/>
-    <addaction name="separator"/>
-    <addaction name="actionLock"/>
    </widget>
    <widget class="QMenu" name="menuPlugins">
     <property name="title">
@@ -173,7 +170,6 @@
    <addaction name="actionCreateTorrent"/>
    <addaction name="separator"/>
    <addaction name="actionOptions"/>
-   <addaction name="actionLock"/>
   </widget>
   <widget class="QStatusBar" name="statusBar"/>
   <action name="actionOpen">

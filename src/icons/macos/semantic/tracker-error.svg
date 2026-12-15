@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none">
-  <circle cx="12" cy="12" r="8.5" fill="#FF3B30" fill-opacity="0.16" stroke="#FF3B30" stroke-width="1.6"/>
-  <path d="M12 8.2v4.3" stroke="#FF3B30" stroke-width="1.9" stroke-linecap="round"/>
-  <circle cx="12" cy="15.5" r="1" fill="#FF3B30"/>
+  <circle cx="12" cy="12" r="8.5" fill="#1D1D1F" fill-opacity="0.16" stroke="#1D1D1F" stroke-width="1.6"/>
+  <path d="M12 8.2v4.3" stroke="#1D1D1F" stroke-width="1.9" stroke-linecap="round"/>
+  <circle cx="12" cy="15.5" r="1" fill="#1D1D1F"/>
 </svg>

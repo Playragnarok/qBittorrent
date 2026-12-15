@@ -71,26 +71,21 @@ void ProgressBarPainter::paint(QPainter *painter, const QStyleOptionViewItem &op
     baseStyle->drawPrimitive(QStyle::PE_PanelItemViewItem, &option, painter, option.widget);
 
     const bool isEnabled = option.state.testFlag(QStyle::State_Enabled);
-    const bool isSelected = option.state.testFlag(QStyle::State_Selected);
-    const bool isActive = option.state.testFlag(QStyle::State_Active);
+    const bool dark = MacOSStyle::isDarkMode();
     const int clampedProgress = std::clamp(progress, 0, 100);
 
     QColor fillColor;
     if (!isEnabled)
-        fillColor = MacOSStyle::isDarkMode() ? QColor(142, 142, 147, 130) : QColor(174, 174, 178, 190);
+        fillColor = dark ? QColor(142, 142, 147, 150) : QColor(120, 124, 132, 165);
     else if (color.isValid())
         fillColor = color;
     else if (m_chunkColor.isValid())
         fillColor = m_chunkColor;
     else
-        fillColor = MacOSStyle::accentColor();
+        fillColor = dark ? QColor(77, 163, 255) : QColor(27, 108, 229);
 
-    if (isSelected && isActive)
-        fillColor = QColor(255, 255, 255, isEnabled ? 230 : 140);
-
-    const QColor trackColor = (isSelected && isActive)
-        ? QColor(255, 255, 255, 64)
-        : MacOSStyle::pillTrackColor();
+    const QColor trackColor = dark ? QColor(255, 255, 255, 34) : QColor(27, 108, 229, 26);
+    const QColor textColor = dark ? QColor(255, 255, 255) : QColor(17, 17, 17);
 
     const QRect innerRect = option.rect.adjusted(8, 0, -8, 0);
     const QFont tabFont = MacOSStyle::tabularNumbersFont([&]()
@@ -101,10 +96,10 @@ void ProgressBarPainter::paint(QPainter *painter, const QStyleOptionViewItem &op
     }());
     painter->setFont(tabFont);
 
-    if (innerRect.width() >= 96)
+    if (innerRect.width() >= 68)
     {
-        const int labelWidth = 44;
-        const int gap = 8;
+        const int labelWidth = 40;
+        const int gap = 6;
         const int barHeight = 7;
         const int barWidth = std::max(16, innerRect.width() - labelWidth - gap);
         const int barY = innerRect.top() + (innerRect.height() - barHeight) / 2;
@@ -130,7 +125,7 @@ void ProgressBarPainter::paint(QPainter *painter, const QStyleOptionViewItem &op
         }
 
         const QRect textRect {innerRect.left() + barWidth + gap, innerRect.top(), labelWidth, innerRect.height()};
-        painter->setPen((isSelected && isActive) ? Qt::white : option.palette.color(QPalette::Text));
+        painter->setPen(textColor);
         painter->drawText(textRect, Qt::AlignRight | Qt::AlignVCenter, text);
     }
     else if (innerRect.width() > 16)
@@ -157,7 +152,7 @@ void ProgressBarPainter::paint(QPainter *painter, const QStyleOptionViewItem &op
             painter->restore();
         }
 
-        painter->setPen((isSelected && isActive) ? Qt::white : option.palette.color(QPalette::Text));
+        painter->setPen((clampedProgress >= 50) ? QColor(255, 255, 255) : textColor);
         painter->drawText(trackRect, Qt::AlignCenter, text);
     }
 

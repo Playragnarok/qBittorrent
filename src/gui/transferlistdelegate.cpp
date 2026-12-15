@@ -124,8 +124,6 @@ void TransferListDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
             const auto torrentState = index.data(TransferListModel::UnderlyingDataRole).value<TorrentState>();
             const QString statusText = index.data(Qt::DisplayRole).toString();
             const QColor stateColor = MacOSStyle::statusColor(torrentState);
-            const bool selected = option.state.testFlag(QStyle::State_Selected);
-            const bool active = option.state.testFlag(QStyle::State_Active);
             const bool dark = MacOSStyle::isDarkMode();
 
             QFont badgeFont = option.font;
@@ -149,22 +147,10 @@ void TransferListDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
             const QRectF pillRect {static_cast<qreal>(option.rect.left() + 6), static_cast<qreal>(pillY)
                 , static_cast<qreal>(pillWidth), static_cast<qreal>(pillHeight)};
 
-            QColor pillBg;
-            QColor dotColor;
-            QColor textColor;
-            if (selected && active)
-            {
-                pillBg = QColor(255, 255, 255, 44);
-                dotColor = Qt::white;
-                textColor = Qt::white;
-            }
-            else
-            {
-                pillBg = stateColor;
-                pillBg.setAlpha(dark ? 42 : 28);
-                dotColor = stateColor;
-                textColor = dark ? stateColor.lighter(128) : stateColor.darker(125);
-            }
+            QColor pillBg = stateColor;
+            pillBg.setAlpha(dark ? 42 : 24);
+            const QColor dotColor = stateColor;
+            const QColor textColor = dark ? QColor(255, 255, 255) : QColor(17, 17, 17);
 
             if (pillWidth > 16)
             {

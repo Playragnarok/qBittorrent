@@ -319,41 +319,35 @@ namespace MacOSStyle
         case BitTorrent::TorrentState::DownloadingMetadata:
         case BitTorrent::TorrentState::ForcedDownloading:
         case BitTorrent::TorrentState::ForcedDownloadingMetadata:
-            return dark ? QColor(10, 132, 255) : QColor(0, 122, 255);
+            return dark ? QColor(77, 163, 255) : QColor(27, 108, 229);
 
         case BitTorrent::TorrentState::StalledDownloading:
-            return dark ? QColor(100, 210, 255) : QColor(50, 173, 230);
+            return dark ? QColor(110, 179, 255) : QColor(59, 125, 221);
 
         case BitTorrent::TorrentState::Uploading:
         case BitTorrent::TorrentState::ForcedUploading:
-            return dark ? QColor(48, 209, 88) : QColor(40, 205, 65);
-
         case BitTorrent::TorrentState::StalledUploading:
-            return dark ? QColor(52, 199, 89) : QColor(52, 199, 89);
+            return dark ? QColor(116, 185, 255) : QColor(19, 79, 168);
 
         case BitTorrent::TorrentState::QueuedDownloading:
         case BitTorrent::TorrentState::QueuedUploading:
-            return dark ? QColor(255, 159, 10) : QColor(255, 149, 0);
-
         case BitTorrent::TorrentState::CheckingDownloading:
         case BitTorrent::TorrentState::CheckingUploading:
         case BitTorrent::TorrentState::CheckingResumeData:
         case BitTorrent::TorrentState::Moving:
-            return dark ? QColor(94, 92, 230) : QColor(88, 86, 214);
+            return dark ? QColor(156, 198, 245) : QColor(43, 76, 126);
 
         case BitTorrent::TorrentState::StoppedUploading:
-            return dark ? QColor(48, 209, 88) : QColor(36, 138, 61);
-
         case BitTorrent::TorrentState::StoppedDownloading:
         case BitTorrent::TorrentState::Unknown:
-            return dark ? QColor(152, 152, 157) : QColor(142, 142, 147);
+            return dark ? QColor(229, 229, 234) : QColor(28, 28, 30);
 
         case BitTorrent::TorrentState::MissingFiles:
         case BitTorrent::TorrentState::Error:
-            return dark ? QColor(255, 69, 58) : QColor(255, 59, 48);
+            return dark ? QColor(255, 255, 255) : QColor(17, 17, 17);
         }
 
-        return secondaryTextColor();
+        return dark ? QColor(255, 255, 255) : QColor(17, 17, 17);
     }
 
     QFont tabularNumbersFont(const QFont &baseFont)
@@ -541,9 +535,15 @@ namespace MacOSStyle
         if (!view)
             return;
 
+        const bool dark = isDarkMode();
         const QString border = rgbaString(hairlineColor());
-        const QString headerBg = isDarkMode() ? u"rgba(255, 255, 255, 10)"_s : u"rgba(246, 246, 248, 255)"_s;
-        const QString text = isDarkMode() ? u"#E5E5EA"_s : u"#1D1D1F"_s;
+        const QString headerBg = dark ? u"rgba(24, 27, 34, 255)"_s : u"rgba(244, 247, 252, 255)"_s;
+        const QString viewBg = dark ? u"#14161A"_s : u"#FFFFFF"_s;
+        const QString altBg = dark ? u"#1B1E24"_s : u"#F5F8FD"_s;
+        const QString text = dark ? u"#FFFFFF"_s : u"#111111"_s;
+        const QString selBg = dark ? u"rgba(77, 163, 255, 58)"_s : u"rgba(27, 108, 229, 34)"_s;
+        const QString selInactiveBg = dark ? u"rgba(77, 163, 255, 32)"_s : u"rgba(27, 108, 229, 20)"_s;
+        const QString scrollHandle = dark ? u"rgba(255, 255, 255, 65)"_s : u"rgba(0, 0, 0, 52)"_s;
 
         view->setFrameShape(QFrame::NoFrame);
         view->setIndentation(0);
@@ -555,24 +555,66 @@ namespace MacOSStyle
 
         view->setStyleSheet(uR"(
             QTreeView {
+                background-color: %1;
+                alternate-background-color: %2;
+                color: %3;
                 border: none;
                 outline: none;
                 show-decoration-selected: 1;
+                selection-background-color: %4;
+                selection-color: %3;
+            }
+            QTreeView::item {
+                color: %3;
+            }
+            QTreeView::item:selected {
+                background-color: %4;
+                color: %3;
+            }
+            QTreeView::item:selected:!active {
+                background-color: %5;
+                color: %3;
             }
             QHeaderView::section {
-                background-color: %1;
-                color: %2;
+                background-color: %6;
+                color: %3;
                 border: none;
-                border-bottom: 1px solid %3;
-                border-right: 1px solid %3;
+                border-bottom: 1px solid %7;
+                border-right: 1px solid %7;
                 padding: 3px 8px;
-                font-weight: 500;
+                font-weight: 600;
                 font-size: 11px;
             }
             QHeaderView::section:last {
                 border-right: none;
             }
-        )"_s.arg(headerBg, text, border));
+            QScrollBar:horizontal {
+                background: transparent;
+                height: 8px;
+                margin: 1px 4px;
+            }
+            QScrollBar:vertical {
+                background: transparent;
+                width: 8px;
+                margin: 4px 1px;
+            }
+            QScrollBar::handle:horizontal {
+                background: %8;
+                border-radius: 3px;
+                min-width: 28px;
+            }
+            QScrollBar::handle:vertical {
+                background: %8;
+                border-radius: 3px;
+                min-height: 28px;
+            }
+            QScrollBar::add-line, QScrollBar::sub-line,
+            QScrollBar::add-page, QScrollBar::sub-page {
+                background: transparent;
+                width: 0px;
+                height: 0px;
+            }
+        )"_s.arg(viewBg, altBg, text, selBg, selInactiveBg, headerBg, border, scrollHandle));
     }
 
     void polishPropTabBarContainer(QWidget *container)
@@ -625,8 +667,8 @@ namespace MacOSStyle
 
         const bool dark = isDarkMode();
         const QString border = rgbaString(hairlineColor());
-        const QString bg = dark ? u"rgba(32, 32, 34, 245)"_s : u"rgba(244, 244, 246, 255)"_s;
-        const QString text = dark ? u"rgba(235, 235, 245, 200)"_s : u"rgba(29, 29, 31, 205)"_s;
+        const QString bg = dark ? u"#181B22"_s : u"#F4F7FC"_s;
+        const QString text = dark ? u"#FFFFFF"_s : u"#111111"_s;
 
         statusBar->setFixedHeight(26);
         statusBar->setFont(tabularNumbersFont(statusBar->font()));
