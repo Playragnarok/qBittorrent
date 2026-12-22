@@ -169,6 +169,7 @@
    <addaction name="actionCreateTorrent"/>
    <addaction name="separator"/>
    <addaction name="actionOptions"/>
+   <addaction name="actionCheckForUpdates"/>
   </widget>
   <widget class="QStatusBar" name="statusBar"/>
   <action name="actionOpen">
@@ -436,6 +437,9 @@
   <action name="actionCheckForUpdates">
    <property name="text">
     <string>Check for Updates</string>
+   </property>
+   <property name="iconText">
+    <string>Update</string>
    </property>
    <property name="toolTip">
     <string>Check for Program Updates</string>

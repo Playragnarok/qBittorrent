@@ -29,13 +29,23 @@
 
 #pragma once
 
+#include <QtTypes>
 #include <QObject>
+#include <QPointer>
+#include <QString>
 #include <QUrl>
 
+#include "base/path.h"
 #include "base/utils/version.h"
+
+class QFile;
+class QNetworkAccessManager;
+class QNetworkReply;
+class QTemporaryDir;
 
 namespace Net
 {
+    class DownloadHandler;
     struct DownloadResult;
 }
 
@@ -45,24 +55,96 @@ class ProgramUpdater final : public QObject
     Q_DISABLE_COPY_MOVE(ProgramUpdater)
 
 public:
-    using Version = Utils::Version<4, 3>;
+    using Version = Utils::Version<4, 2>;
 
-    using QObject::QObject;
+    enum class CheckStatus
+    {
+        UpToDate,
+        UpdateAvailable,
+        Error
+    };
+
+    enum class InstallMode
+    {
+        None,
+        MacOSDmg,
+        WindowsInstaller,
+        WindowsPortableZip,
+        LinuxAppImageReplace,
+        LinuxAppImageLaunch
+    };
+
+    struct ReleaseAsset
+    {
+        QString name;
+        QUrl downloadUrl;
+        qint64 size = -1;
+        QString sha256;
+    };
+
+    explicit ProgramUpdater(QObject *parent = nullptr);
+    ~ProgramUpdater() override;
 
     void checkForUpdates();
+    void startDownload();
+    void cancelDownload();
+    bool installUpdate(QString *errorMessage = nullptr);
+
+    CheckStatus checkStatus() const;
+    QString lastError() const;
+
     Version getNewVersion() const;
     QString getNewVersionLabel() const;
     QUrl getReleaseUrl() const;
+    QString getReleaseNotes() const;
+    ReleaseAsset getMatchedAsset() const;
+    InstallMode getInstallMode() const;
+    bool canAutoInstall() const;
+    bool wasDownloadCancelled() const;
+    QString installActionDescription() const;
+    Path downloadedFilePath() const;
+
     bool updateProgram() const;
+
+    static QString currentVersionLabel();
 
 signals:
     void updateCheckFinished();
+    void downloadProgress(qint64 bytesReceived, qint64 bytesTotal);
+    void downloadVerifying();
+    void downloadFinished(bool success, const QString &errorMessage);
 
 private slots:
-    void downloadFinished(const Net::DownloadResult &result);
+    void onMetadataDownloadFinished(const Net::DownloadResult &result);
+    void onChecksumsDownloadFinished(const Net::DownloadResult &result);
 
 private:
+    void applyProxySettings();
+    void startAssetRequest(const QUrl &url, int redirectCount);
+    void onAssetReadyRead();
+    void onAssetFinished(int redirectCount);
+    void verifyDownloadedFile();
+    void finishDownload(bool success, const QString &errorMessage = {});
+    void cleanupDownloadTemp();
+
+    CheckStatus m_checkStatus = CheckStatus::UpToDate;
+    QString m_lastError;
+
     Version m_newVersion;
     QString m_newVersionTag;
     QUrl m_releaseUrl;
+    QString m_releaseNotes;
+
+    ReleaseAsset m_matchedAsset;
+    QUrl m_checksumsUrl;
+    InstallMode m_installMode = InstallMode::None;
+
+    QNetworkAccessManager *m_networkManager = nullptr;
+    QNetworkReply *m_activeReply = nullptr;
+    QPointer<Net::DownloadHandler> m_checksumHandler;
+    QTemporaryDir *m_downloadTempDir = nullptr;
+    QFile *m_downloadFile = nullptr;
+    Path m_downloadedFilePath;
+    bool m_downloadCancelled = false;
+    bool m_keepTempDirOnDestruct = false;
 };

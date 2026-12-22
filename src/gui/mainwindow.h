@@ -53,6 +53,7 @@ class LineEdit;
 class OptionsDialog;
 class PowerManagement;
 class ProgramUpdater;
+class UpdateDialog;
 class PropertiesWidget;
 class RSSWidget;
 class SearchWidget;
@@ -242,6 +243,7 @@ private:
     PropertiesWidget *m_propertiesWidget = nullptr;
     bool m_displaySpeedInTitle = false;
     bool m_forceExit = false;
+    bool m_skipExitConfirm = false;
     bool m_uiLocked = false;
     bool m_unlockDlgShowing = false;
     QWidget *m_columnFilterWidget = nullptr;
@@ -264,9 +266,15 @@ private:
     SettingValue<bool> m_storeDownloadTrackerFavicon;
     CachedSettingValue<Log::MsgTypes> m_storeExecutionLogTypes;
 
+    UpdateDialog *createUpdateDialog();
+    void openUpdateDialog();
+    void updateActionAppearance();
+    void quitForUpdate();
     void checkProgramUpdate(bool invokedByUser);
     void handleUpdateCheckFinished(ProgramUpdater *updater, bool invokedByUser);
 
+    QPointer<UpdateDialog> m_updateDialog;
+    QString m_availableUpdateVersion;
     QTimer *m_programUpdateTimer = nullptr;
 #ifdef Q_OS_MACOS
     bool m_hideOnFullScreenExit = false;

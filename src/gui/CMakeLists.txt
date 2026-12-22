@@ -147,6 +147,7 @@ add_library(qbt_gui STATIC
     uithemedialog.h
     uithememanager.h
     uithemesource.h
+    updatedialog.h
     utils.h
     utils/keysequence.h
     watchedfolderoptionsdialog.h
@@ -253,6 +254,7 @@ add_library(qbt_gui STATIC
     uithemedialog.cpp
     uithememanager.cpp
     uithemesource.cpp
+    updatedialog.cpp
     utils.cpp
     utils/keysequence.cpp
     watchedfolderoptionsdialog.cpp

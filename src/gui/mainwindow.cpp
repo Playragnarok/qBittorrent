@@ -118,6 +118,7 @@
 #include "macutilities.h"
 #endif
 #include "programupdater.h"
+#include "updatedialog.h"
 
 using namespace std::chrono_literals;
 
@@ -201,7 +202,7 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
         m_ui->actionManageCookies->setIcon(theme->getIcon(u"browser-cookies"_s, u"preferences-web-browser-cookies"_s));
         m_ui->actionManagePlugins->setIcon(theme->getIcon(u"plugins"_s));
         m_ui->menuLog->setIcon(theme->getIcon(u"help-contents"_s));
-        m_ui->actionCheckForUpdates->setIcon(theme->getIcon(u"view-refresh"_s));
+        updateActionAppearance();
         m_ui->actionOpenDestinationFolder->setIcon(theme->getIcon(u"directory"_s, u"folder"_s));
     };
     applyActionIcons();
@@ -353,7 +354,7 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     connect(m_ui->actionMinimize, &QAction::triggered, this, &MainWindow::minimizeWindow);
     connect(m_ui->actionUseAlternativeSpeedLimits, &QAction::triggered, this, &MainWindow::toggleAlternativeSpeeds);
 
-    connect(m_ui->actionCheckForUpdates, &QAction::triggered, this, [this]() { checkProgramUpdate(true); });
+    connect(m_ui->actionCheckForUpdates, &QAction::triggered, this, &MainWindow::openUpdateDialog);
 
     // trigger an early check on startup
     if (pref->isUpdateCheckEnabled())
@@ -1241,7 +1242,7 @@ void MainWindow::closeEvent(QCloseEvent *e)
     {
         return torrent->isActive();
     });
-    if (pref->confirmOnExit() && hasActiveTorrents)
+    if (pref->confirmOnExit() && hasActiveTorrents && !m_skipExitConfirm)
     {
         if (e->spontaneous() || m_forceExit)
         {
@@ -1685,61 +1686,122 @@ void MainWindow::on_actionDownloadFromURL_triggered()
     }
 }
 
+UpdateDialog *MainWindow::createUpdateDialog()
+{
+    auto *dialog = new UpdateDialog(this);
+    connect(dialog, &UpdateDialog::installRequested, this, &MainWindow::quitForUpdate);
+    connect(dialog, &UpdateDialog::checkCompleted, this, [this](ProgramUpdater *updater)
+    {
+        if (!updater)
+            return;
+
+        if (updater->checkStatus() == ProgramUpdater::CheckStatus::UpdateAvailable)
+            m_availableUpdateVersion = updater->getNewVersionLabel();
+        else if (updater->checkStatus() == ProgramUpdater::CheckStatus::UpToDate)
+            m_availableUpdateVersion.clear();
+
+        updateActionAppearance();
+    });
+    connect(dialog, &QObject::destroyed, this, [this]()
+    {
+        if (m_programUpdateTimer)
+            m_programUpdateTimer->start();
+    });
+    return dialog;
+}
+
+void MainWindow::openUpdateDialog()
+{
+    if (m_updateDialog)
+    {
+        m_updateDialog->show();
+        m_updateDialog->raise();
+        m_updateDialog->activateWindow();
+        return;
+    }
+
+    if (m_programUpdateTimer)
+        m_programUpdateTimer->stop();
+
+    m_updateDialog = createUpdateDialog();
+    m_updateDialog->show();
+    m_updateDialog->startCheck();
+}
+
+void MainWindow::updateActionAppearance()
+{
+    auto *theme = UIThemeManager::instance();
+    if (!m_availableUpdateVersion.isEmpty())
+    {
+        m_ui->actionCheckForUpdates->setIcon(theme->getIcon(u"download"_s, u"view-refresh"_s));
+        m_ui->actionCheckForUpdates->setText(tr("Update (%1)").arg(m_availableUpdateVersion));
+        m_ui->actionCheckForUpdates->setIconText(tr("Update"));
+        m_ui->actionCheckForUpdates->setToolTip(tr("Update available: %1 — Click to download and install").arg(m_availableUpdateVersion));
+    }
+    else
+    {
+        m_ui->actionCheckForUpdates->setIcon(theme->getIcon(u"view-refresh"_s));
+        m_ui->actionCheckForUpdates->setText(tr("&Check for Updates"));
+        m_ui->actionCheckForUpdates->setIconText(tr("Update"));
+        m_ui->actionCheckForUpdates->setToolTip(tr("Check for program updates"));
+    }
+}
+
+void MainWindow::quitForUpdate()
+{
+    m_skipExitConfirm = true;
+    m_forceExit = true;
+    close();
+}
+
 void MainWindow::handleUpdateCheckFinished(ProgramUpdater *updater, const bool invokedByUser)
 {
     m_ui->actionCheckForUpdates->setEnabled(true);
-    m_ui->actionCheckForUpdates->setText(tr("&Check for Updates"));
-    m_ui->actionCheckForUpdates->setToolTip(tr("Check for program updates"));
 
     const auto cleanup = [this, updater]()
     {
         if (m_programUpdateTimer)
             m_programUpdateTimer->start();
-        updater->deleteLater();
+        if (updater)
+            updater->deleteLater();
     };
 
-    const ProgramUpdater::Version newVersion = updater->getNewVersion();
-    if (newVersion.isValid())
+    if (updater->checkStatus() == ProgramUpdater::CheckStatus::UpdateAvailable)
     {
         const QString versionLabel = updater->getNewVersionLabel();
+        m_availableUpdateVersion = versionLabel;
+        updateActionAppearance();
+
         if (!invokedByUser && !isVisible())
         {
             app()->desktopIntegration()->showNotification(tr("qBittorrent Evolution Update Available")
-                , tr("Use Check for Updates to download version %1.").arg(versionLabel));
+                , tr("Click the Update button to download and install version %1.").arg(versionLabel));
             cleanup();
             return;
         }
 
-        const QString msg {tr("A new version is available.") + u"<br/>"
-            + tr("Do you want to download %1?").arg(versionLabel) + u"<br/><br/>"
-            + u"<a href=\"%1\">%2</a>"_s.arg(updater->getReleaseUrl().toString(QUrl::FullyEncoded), tr("Open changelog..."))};
-        auto *msgBox = new QMessageBox {QMessageBox::Question, tr("qBittorrent Evolution Update Available"), msg
-            , (QMessageBox::Yes | QMessageBox::No), this};
-        msgBox->setAttribute(Qt::WA_DeleteOnClose);
-        msgBox->setAttribute(Qt::WA_ShowWithoutActivating);
-        msgBox->setDefaultButton(QMessageBox::Yes);
-        msgBox->setWindowModality(Qt::NonModal);
-        connect(msgBox, &QMessageBox::buttonClicked, this, [msgBox, updater](QAbstractButton *button)
+        if (m_updateDialog)
         {
-            if (msgBox->buttonRole(button) == QMessageBox::YesRole)
-            {
-                updater->updateProgram();
-            }
-        });
-        connect(msgBox, &QDialog::finished, this, cleanup);
-        msgBox->show();
+            cleanup();
+            return;
+        }
+
+        m_updateDialog = createUpdateDialog();
+        m_updateDialog->setAttribute(Qt::WA_ShowWithoutActivating);
+        m_updateDialog->showUpdaterResult(updater);
+        m_updateDialog->show();
     }
     else
     {
+        if (updater->checkStatus() == ProgramUpdater::CheckStatus::UpToDate)
+            m_availableUpdateVersion.clear();
+
+        updateActionAppearance();
+
         if (invokedByUser)
         {
-            auto *msgBox = new QMessageBox {QMessageBox::Information, u"qBittorrent Evolution"_s
-                , tr("No updates available.\nYou are already using the latest version.")
-                , QMessageBox::Ok, this};
-            msgBox->setAttribute(Qt::WA_DeleteOnClose);
-            msgBox->setWindowModality(Qt::NonModal);
-            connect(msgBox, &QDialog::finished, this, cleanup);
-            msgBox->show();
+            openUpdateDialog();
+            cleanup();
         }
         else
         {
@@ -1924,6 +1986,12 @@ void MainWindow::refreshTrayIconTooltip()
 
 void MainWindow::checkProgramUpdate(const bool invokedByUser)
 {
+    if (invokedByUser)
+    {
+        openUpdateDialog();
+        return;
+    }
+
     if (m_programUpdateTimer)
         m_programUpdateTimer->stop();
 
