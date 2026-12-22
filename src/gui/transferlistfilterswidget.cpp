@@ -46,15 +46,12 @@
 #include "transferlistfilters/statusfilterwidget.h"
 #include "transferlistfilters/tagfilterwidget.h"
 #include "transferlistfilters/trackersfilterwidget.h"
+#include "macosstyle.h"
 #include "transferlistfilters/trackerstatusfilterwidget.h"
 #include "transferlistfilterswidgetitem.h"
 #include "transferlistwidget.h"
 #include "uithememanager.h"
 #include "utils.h"
-
-#ifdef Q_OS_MACOS
-#include "macosstyle.h"
-#endif
 
 TransferListFiltersWidget::TransferListFiltersWidget(QWidget *parent, TransferListWidget *transferList, const bool downloadFavicon)
     : QWidget(parent)
@@ -64,7 +61,6 @@ TransferListFiltersWidget::TransferListFiltersWidget(QWidget *parent, TransferLi
 
     Preferences *const pref = Preferences::instance();
 
-#ifdef Q_OS_MACOS
     const auto setupMacSidebarView = [](QAbstractItemView *view)
     {
         if (!view)
@@ -75,25 +71,17 @@ TransferListFiltersWidget::TransferListFiltersWidget(QWidget *parent, TransferLi
         if (view->viewport())
             view->viewport()->setAttribute(Qt::WA_Hover, true);
     };
-#endif
 
     // Construct lists
     auto *mainWidget = new QWidget;
     auto *mainWidgetLayout = new QVBoxLayout(mainWidget);
-#ifdef Q_OS_MACOS
     mainWidgetLayout->setContentsMargins(0, 6, 0, 8);
     mainWidgetLayout->setSpacing(4);
-#else
-    mainWidgetLayout->setContentsMargins(0, 2, 0, 0);
-    mainWidgetLayout->setSpacing(2);
-#endif
     mainWidgetLayout->setAlignment(Qt::AlignLeft | Qt::AlignTop);
 
     {
         auto *statusFilterWidget = new StatusFilterWidget(this, transferList);
-#ifdef Q_OS_MACOS
         setupMacSidebarView(statusFilterWidget);
-#endif
         auto *item = new TransferListFiltersWidgetItem(tr("Status"), statusFilterWidget, this);
         item->setChecked(pref->getStatusFilterState());
         connect(item, &TransferListFiltersWidgetItem::toggled, statusFilterWidget, &StatusFilterWidget::toggleFilter);
@@ -104,9 +92,7 @@ TransferListFiltersWidget::TransferListFiltersWidget(QWidget *parent, TransferLi
 
     {
         auto *categoryFilterWidget = new CategoryFilterWidget(this);
-#ifdef Q_OS_MACOS
         setupMacSidebarView(categoryFilterWidget);
-#endif
         connect(categoryFilterWidget, &CategoryFilterWidget::actionDeleteTorrentsTriggered
                 , transferList, &TransferListWidget::deleteVisibleTorrents);
         connect(categoryFilterWidget, &CategoryFilterWidget::actionStopTorrentsTriggered
@@ -130,9 +116,7 @@ TransferListFiltersWidget::TransferListFiltersWidget(QWidget *parent, TransferLi
 
     {
         auto *tagFilterWidget = new TagFilterWidget(this);
-#ifdef Q_OS_MACOS
         setupMacSidebarView(tagFilterWidget);
-#endif
         connect(tagFilterWidget, &TagFilterWidget::actionDeleteTorrentsTriggered
                 , transferList, &TransferListWidget::deleteVisibleTorrents);
         connect(tagFilterWidget, &TagFilterWidget::actionStopTorrentsTriggered
@@ -158,9 +142,7 @@ TransferListFiltersWidget::TransferListFiltersWidget(QWidget *parent, TransferLi
 
     {
         m_trackersFilterWidget = new TrackersFilterWidget(this, transferList, downloadFavicon);
-#ifdef Q_OS_MACOS
         setupMacSidebarView(m_trackersFilterWidget);
-#endif
 
         auto *item = new TransferListFiltersWidgetItem(tr("Trackers"), m_trackersFilterWidget, this);
         item->setChecked(pref->getTrackerFilterState());
@@ -186,16 +168,10 @@ TransferListFiltersWidget::TransferListFiltersWidget(QWidget *parent, TransferLi
     vLayout->setContentsMargins(0, 0, 0, 0);
     vLayout->addWidget(scroll);
 
-    const auto createTrackerStatusItem = [this, mainWidgetLayout, trackerStatusItemPos, pref
-#ifdef Q_OS_MACOS
-        , setupMacSidebarView
-#endif
-    ]
+    const auto createTrackerStatusItem = [this, mainWidgetLayout, trackerStatusItemPos, pref, setupMacSidebarView]
     {
         auto *trackerStatusFilterWidget = new TrackerStatusFilterWidget(this, m_transferList);
-#ifdef Q_OS_MACOS
         setupMacSidebarView(trackerStatusFilterWidget);
-#endif
         auto *item = new TransferListFiltersWidgetItem(tr("Tracker status"), trackerStatusFilterWidget, this);
         item->setChecked(pref->getTrackerStatusFilterState());
         connect(item, &TransferListFiltersWidgetItem::toggled, trackerStatusFilterWidget, &TrackerStatusFilterWidget::toggleFilter);
@@ -227,14 +203,12 @@ TransferListFiltersWidget::TransferListFiltersWidget(QWidget *parent, TransferLi
             removeTrackerStatusItem();
     });
 
-#ifdef Q_OS_MACOS
     MacOSStyle::polishSidebar(this, scroll);
     connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this, scroll]
     {
         MacOSStyle::polishSidebar(this, scroll);
         update();
     });
-#endif
 }
 
 void TransferListFiltersWidget::setDownloadTrackerFavicon(bool value)

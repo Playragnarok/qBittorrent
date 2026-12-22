@@ -41,8 +41,8 @@
 #include "uithememanager.h"
 #include "utils.h"
 
-#ifdef Q_OS_MACOS
 #include "macosstyle.h"
+#ifdef Q_OS_MACOS
 #include "macutilities.h"
 #endif
 
@@ -68,13 +68,12 @@ StatsDialog::StatsDialog(QWidget *parent)
 
     if (const QSize dialogSize = m_storeDialogSize; dialogSize.isValid())
         resize(dialogSize);
-#ifdef Q_OS_MACOS
     else
         resize(400, 560);
-#endif
 
 #ifdef Q_OS_MACOS
     MacUtils::configureDialogWindow(this);
+#endif
     MacOSStyle::polishDialogCards(this);
     const auto valueLabels = {
         m_ui->labelAlltimeUL, m_ui->labelAlltimeDL, m_ui->labelGlobalRatio,
@@ -93,7 +92,6 @@ StatsDialog::StatsDialog(QWidget *parent)
     {
         MacOSStyle::polishDialogCards(this);
     });
-#endif
 }
 
 StatsDialog::~StatsDialog()

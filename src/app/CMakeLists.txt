@@ -117,7 +117,6 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Darwin")
         ${qBittorrent_SOURCE_DIR}/dist/mac/qBitTorrentDocument.icns
         ${qBittorrent_SOURCE_DIR}/dist/mac/qBitTorrentIncompleteData.icns
         ${qBittorrent_SOURCE_DIR}/dist/mac/qbittorrent_mac.icns
-        ${qBittorrent_SOURCE_DIR}/src/icons/macos_icons.qrc
         ${qBittorrent_SOURCE_DIR}/src/icons/qbittorrent-tray-light.svg
     )
 elseif (CMAKE_SYSTEM_NAME STREQUAL "Windows")
@@ -134,6 +133,9 @@ endif()
 # -----------------------------------------------------------------------------
 # -----------------------------------------------------------------------------
 if (GUI)
+    target_sources(qbt_app PRIVATE
+        "${qBittorrent_SOURCE_DIR}/src/icons/macos_icons.qrc"
+    )
     target_link_libraries(qbt_app PRIVATE qbt_gui)
     if ((CMAKE_SYSTEM_NAME STREQUAL "Windows") OR (CMAKE_SYSTEM_NAME STREQUAL "Darwin"))
         qt_import_plugins(qbt_app INCLUDE Qt::QSvgIconPlugin Qt::QSvgPlugin)

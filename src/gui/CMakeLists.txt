@@ -69,6 +69,7 @@ add_library(qbt_gui STATIC
     log/logfiltermodel.h
     log/loglistview.h
     log/logmodel.h
+    macosstyle.h
     mainwindow.h
     optionsdialog.h
     powermanagement/inhibitor.h
@@ -175,6 +176,7 @@ add_library(qbt_gui STATIC
     log/logfiltermodel.cpp
     log/loglistview.cpp
     log/logmodel.cpp
+    macosstyle.cpp
     mainwindow.cpp
     optionsdialog.cpp
     powermanagement/inhibitor.cpp
@@ -269,6 +271,7 @@ target_link_libraries(qbt_gui
     PUBLIC
         Qt::Gui
         Qt::Widgets
+        Qt::Svg
 )
 
 if (DBUS)
@@ -314,8 +317,6 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Darwin")
         macosstatusitem/itemview.mm
         macosstatusitem/statusitem.h
         macosstatusitem/statusitem.mm
-        macosstyle.cpp
-        macosstyle.h
         macutilities.h
         macutilities.mm
         powermanagement/inhibitormacos.cpp
@@ -325,7 +326,6 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     )
     target_link_libraries(qbt_gui PRIVATE
         objc
-        Qt::Svg
         "-framework UserNotifications"
     )
 endif()

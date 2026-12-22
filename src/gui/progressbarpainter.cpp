@@ -42,11 +42,8 @@
 #endif
 
 #include "base/global.h"
-#include "gui/uithememanager.h"
-
-#ifdef Q_OS_MACOS
 #include "gui/macosstyle.h"
-#endif
+#include "gui/uithememanager.h"
 
 ProgressBarPainter::ProgressBarPainter(QObject *parent)
     : QObject(parent)
@@ -63,7 +60,6 @@ ProgressBarPainter::ProgressBarPainter(QObject *parent)
 
 void ProgressBarPainter::paint(QPainter *painter, const QStyleOptionViewItem &option, const QString &text, const int progress, const QColor &color) const
 {
-#ifdef Q_OS_MACOS
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
 
@@ -157,38 +153,6 @@ void ProgressBarPainter::paint(QPainter *painter, const QStyleOptionViewItem &op
     }
 
     painter->restore();
-#else
-    QStyleOptionProgressBar styleOption;
-    styleOption.initFrom(&m_dummyProgressBar);
-    // QStyleOptionProgressBar fields
-    styleOption.maximum = 100;
-    styleOption.minimum = 0;
-    styleOption.progress = progress;
-    styleOption.text = text;
-    styleOption.textVisible = true;
-    // QStyleOption fields
-    styleOption.rect = option.rect.adjusted(0, 1, 0, -1);
-    // Qt 6 requires QStyle::State_Horizontal to be set for correctly drawing horizontal progress bar
-    styleOption.state = option.state | QStyle::State_Horizontal;
-
-    const bool isEnabled = option.state.testFlag(QStyle::State_Enabled);
-    styleOption.palette.setCurrentColorGroup(isEnabled ? QPalette::Active : QPalette::Disabled);
-
-    if (color.isValid())
-    {
-        styleOption.palette.setColor(QPalette::Highlight, color);
-    }
-    else if (m_chunkColor.isValid())
-    {
-        styleOption.palette.setColor(QPalette::Highlight, m_chunkColor);
-    }
-
-    painter->save();
-    const QStyle *style = m_dummyProgressBar.style();
-    style->drawPrimitive(QStyle::PE_PanelItemViewItem, &option, painter, option.widget);
-    style->drawControl(QStyle::CE_ProgressBar, &styleOption, painter, &m_dummyProgressBar);
-    painter->restore();
-#endif
 }
 
 void ProgressBarPainter::applyUITheme()

@@ -29,27 +29,21 @@
 
 #include "transferlistmodel.h"
 
-#ifdef Q_OS_MACOS
 #include <algorithm>
 #include <limits>
-#endif
 #include <optional>
 
 #include <QApplication>
 #include <QDateTime>
 #include <QDebug>
 #include <QLocale>
-#ifdef Q_OS_MACOS
 #include <QSet>
-#endif
 
 #include "base/bittorrent/infohash.h"
 #include "base/bittorrent/session.h"
 #include "base/bittorrent/torrent.h"
 #include "base/preferences.h"
-#ifdef Q_OS_MACOS
 #include "base/settingsstorage.h"
-#endif
 #include "base/types.h"
 #include "base/unicodestrings.h"
 #include "base/utils/fs.h"
@@ -129,7 +123,6 @@ TransferListModel::TransferListModel(QObject *parent)
     connect(Preferences::instance(), &Preferences::changed, this, &TransferListModel::configure);
 
     loadUIThemeResources();
-#ifdef Q_OS_MACOS
     const QStringList savedOrder = SettingsStorage::instance()->loadValue<QStringList>(u"TransferList/MacManualOrder"_s);
     QSet<BitTorrent::TorrentID> seenSaved;
     m_manualOrder.reserve(savedOrder.size());
@@ -143,7 +136,6 @@ TransferListModel::TransferListModel(QObject *parent)
         }
     }
     rebuildManualOrderRanks();
-#endif
     connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this]
     {
         loadUIThemeResources();
@@ -189,16 +181,12 @@ QVariant TransferListModel::headerData(const int section, const Qt::Orientation 
             switch (section)
             {
             case TR_QUEUE_POSITION: return QChar(u'#');
-#ifdef Q_OS_MACOS
             case TR_NAME:
                 {
                     const QString localeStr = Preferences::instance()->getLocale();
                     const QLocale locale = localeStr.isEmpty() ? QLocale::system() : QLocale(localeStr);
                     return (locale.language() == QLocale::Thai) ? u"รายละเอียด"_s : tr("Details");
                 }
-#else
-            case TR_NAME: return tr("Name", "i.e: torrent name");
-#endif
             case TR_SIZE: return tr("Size", "i.e: torrent size");
             case TR_PROGRESS: return tr("Progress", "% Done");
             case TR_STATUS: return tr("Status", "Torrent status (e.g. downloading, seeding, stopped)");
@@ -506,11 +494,7 @@ QVariant TransferListModel::internalValue(const BitTorrent::Torrent *torrent, co
     case TR_NAME:
         return torrent->name();
     case TR_QUEUE_POSITION:
-#ifdef Q_OS_MACOS
         return m_manualOrderRank.value(torrent->id(), torrent->queuePosition());
-#else
-        return torrent->queuePosition();
-#endif
     case TR_SIZE:
         return torrent->wantedSize();
     case TR_PROGRESS:
@@ -614,13 +598,8 @@ QVariant TransferListModel::data(const QModelIndex &index, const int role) const
     case AdditionalUnderlyingDataRole:
         return internalValue(torrent, index.column(), true);
     case Qt::DecorationRole:
-#ifdef Q_OS_MACOS
         if (index.column() == TR_STATUS)
             return getIconByState(torrent->state());
-#else
-        if (index.column() == TR_NAME)
-            return getIconByState(torrent->state());
-#endif
         break;
     case Qt::ToolTipRole:
         switch (index.column())
@@ -714,9 +693,7 @@ void TransferListModel::addTorrents(const QList<BitTorrent::Torrent *> &torrents
         m_torrents.get<ByIndex>().emplace_back(torrent);
     }
     endInsertRows();
-#ifdef Q_OS_MACOS
     syncManualOrderWithTorrents(torrents);
-#endif
 }
 
 Qt::ItemFlags TransferListModel::flags(const QModelIndex &index) const
@@ -740,23 +717,18 @@ void TransferListModel::handleTorrentAboutToBeRemoved(BitTorrent::Torrent *const
     const int row = getTorrentRow(torrent);
     Q_ASSERT(row >= 0);
 
-#ifdef Q_OS_MACOS
     const BitTorrent::TorrentID removedID = torrent->id();
-#endif
     const auto iter = m_torrents.get<ByIndex>().begin() + row;
     beginRemoveRows({}, row, row);
     m_torrents.get<ByIndex>().erase(iter);
     endRemoveRows();
-#ifdef Q_OS_MACOS
     if (m_manualOrder.removeAll(removedID) > 0)
     {
         rebuildManualOrderRanks();
         saveManualOrder();
     }
-#endif
 }
 
-#ifdef Q_OS_MACOS
 void TransferListModel::moveTorrents(const QList<BitTorrent::TorrentID> &selectedIDs, const MoveDirection direction)
 {
     if (selectedIDs.isEmpty() || m_torrents.empty())
@@ -899,7 +871,6 @@ void TransferListModel::saveManualOrder() const
         serialized.append(id.toString());
     SettingsStorage::instance()->storeValue(u"TransferList/MacManualOrder"_s, serialized);
 }
-#endif
 
 void TransferListModel::handleTorrentStatusUpdated(BitTorrent::Torrent *const torrent)
 {

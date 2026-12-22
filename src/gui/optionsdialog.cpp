@@ -88,8 +88,8 @@
 #include "base/net/dnsupdater.h"
 #endif
 
-#ifdef Q_OS_MACOS
 #include "macosstyle.h"
+#ifdef Q_OS_MACOS
 #include "macutilities.h"
 #endif
 
@@ -197,7 +197,6 @@ OptionsDialog::OptionsDialog(IGUIApplication *app, QWidget *parent)
     };
     applySidebarIcons();
 
-#ifdef Q_OS_MACOS
     m_ui->hsplitter->setHandleWidth(1);
     m_ui->verticalLayout_3->setContentsMargins(0, 0, 12, 12);
     m_ui->verticalLayout_3->setSpacing(10);
@@ -211,17 +210,6 @@ OptionsDialog::OptionsDialog(IGUIApplication *app, QWidget *parent)
         applySidebarIcons();
         MacOSStyle::polishPreferencesDialog(this, m_ui->tabSelection, m_ui->tabOption);
     });
-#else
-    // set uniform size for all icons
-    int maxHeight = -1;
-    for (int i = 0; i < m_ui->tabSelection->count(); ++i)
-        maxHeight = std::max(maxHeight, m_ui->tabSelection->visualItemRect(m_ui->tabSelection->item(i)).size().height());
-    for (int i = 0; i < m_ui->tabSelection->count(); ++i)
-    {
-        const QSize size(std::numeric_limits<int>::max(), static_cast<int>(maxHeight * 1.2));
-        m_ui->tabSelection->item(i)->setSizeHint(size);
-    }
-#endif
 
     connect(m_ui->tabSelection, &QListWidget::currentItemChanged, this, &ThisType::changePage);
 
@@ -261,10 +249,8 @@ OptionsDialog::OptionsDialog(IGUIApplication *app, QWidget *parent)
 
     if (const QSize dialogSize = m_storeDialogSize; dialogSize.isValid())
         resize(dialogSize);
-#ifdef Q_OS_MACOS
     else
         resize(880, 620);
-#endif
 }
 
 OptionsDialog::~OptionsDialog()

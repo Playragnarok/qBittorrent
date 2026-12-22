@@ -74,8 +74,8 @@
 
 #include "ui_addnewtorrentdialog.h"
 
-#ifdef Q_OS_MACOS
 #include "macosstyle.h"
+#ifdef Q_OS_MACOS
 #include "macutilities.h"
 #endif
 
@@ -272,9 +272,10 @@ AddNewTorrentDialog::AddNewTorrentDialog(const BitTorrent::TorrentDescriptor &to
 
     setCurrentContext(std::make_shared<Context>(Context {torrentDescr, inParams}));
 
-#ifdef Q_OS_MACOS
     m_ui->splitter->setHandleWidth(1);
+#ifdef Q_OS_MACOS
     MacUtils::configureDialogWindow(this);
+#endif
     MacOSStyle::polishDialogCards(this);
     if (QPushButton *okButton = m_ui->buttonBox->button(QDialogButtonBox::Ok))
         okButton->setDefault(true);
@@ -282,7 +283,6 @@ AddNewTorrentDialog::AddNewTorrentDialog(const BitTorrent::TorrentDescriptor &to
     {
         MacOSStyle::polishDialogCards(this);
     });
-#endif
 }
 
 AddNewTorrentDialog::~AddNewTorrentDialog()

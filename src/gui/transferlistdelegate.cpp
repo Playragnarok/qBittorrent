@@ -32,9 +32,7 @@
 #include <algorithm>
 
 #include <QIcon>
-#ifdef Q_OS_MACOS
 #include <QLocale>
-#endif
 #include <QModelIndex>
 #include <QPainter>
 #include <QPainterPath>
@@ -42,11 +40,8 @@
 
 #include "base/preferences.h"
 #include "base/unicodestrings.h"
-#include "transferlistmodel.h"
-
-#ifdef Q_OS_MACOS
 #include "macosstyle.h"
-#endif
+#include "transferlistmodel.h"
 
 TransferListDelegate::TransferListDelegate(QObject *parent)
     : QStyledItemDelegate(parent)
@@ -67,11 +62,7 @@ QSize TransferListDelegate::sizeHint(const QStyleOptionViewItem &option, const Q
     }
 
     QSize size = QStyledItemDelegate::sizeHint(option, index);
-#ifdef Q_OS_MACOS
     size.setHeight(std::max({64, m_nameColHeight, size.height()}));
-#else
-    size.setHeight(std::max(m_nameColHeight, size.height()));
-#endif
     return size;
 }
 
@@ -104,18 +95,13 @@ void TransferListDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
             QStyleOptionViewItem customOption {option};
             customOption.state.setFlag(QStyle::State_Enabled, isEnableState(torrentState));
 
-#ifdef Q_OS_MACOS
             const QColor color = Preferences::instance()->getProgressBarFollowsTextColor()
                 ? index.data(Qt::ForegroundRole).value<QColor>()
                 : MacOSStyle::statusColor(torrentState);
-#else
-            const QColor color = Preferences::instance()->getProgressBarFollowsTextColor() ? index.data(Qt::ForegroundRole).value<QColor>() : QColor();
-#endif
 
             m_progressBarPainter.paint(painter, customOption, index.data().toString(), progress, color);
         }
         break;
-#ifdef Q_OS_MACOS
     case TransferListModel::TR_NAME:
         {
             using namespace BitTorrent;
@@ -321,16 +307,11 @@ void TransferListDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
             painter->restore();
         }
         break;
-#endif
     default:
         {
-#ifdef Q_OS_MACOS
             QStyleOptionViewItem customOption {option};
             customOption.font = MacOSStyle::tabularNumbersFont(option.font);
             QStyledItemDelegate::paint(painter, customOption, index);
-#else
-            QStyledItemDelegate::paint(painter, option, index);
-#endif
         }
         break;
     }

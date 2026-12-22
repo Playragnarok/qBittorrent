@@ -53,7 +53,9 @@
 #include <QWidget>
 
 #include "base/global.h"
+#ifdef Q_OS_MACOS
 #include "macutilities.h"
+#endif
 
 using namespace Qt::Literals::StringLiterals;
 
@@ -275,8 +277,13 @@ namespace MacOSStyle
 
     QColor accentColor()
     {
+#ifdef Q_OS_MACOS
         const QColor sysAccent = MacUtils::systemAccentColor();
         return sysAccent.isValid() ? sysAccent : QColor(0, 122, 255);
+#else
+        const QColor sysAccent = qApp->palette().color(QPalette::Active, QPalette::Accent);
+        return (sysAccent.isValid() && (sysAccent.alpha() > 0)) ? sysAccent : QColor(0, 122, 255);
+#endif
     }
 
     QColor hairlineColor()
@@ -559,11 +566,20 @@ namespace MacOSStyle
         if (!sidebar)
             return;
 
+#ifdef Q_OS_MACOS
         MacUtils::applySidebarVibrancy(sidebar, scrollContent);
+#else
+        Q_UNUSED(scrollContent);
+#endif
 
         const bool dark = isDarkMode();
         const QString border = rgbaString(hairlineColor());
         const QString scrollbarHandle = dark ? u"rgba(255, 255, 255, 55)"_s : u"rgba(0, 0, 0, 45)"_s;
+#ifdef Q_OS_MACOS
+        const QString sidebarBg = u"transparent"_s;
+#else
+        const QString sidebarBg = dark ? u"rgba(28, 30, 36, 255)"_s : u"rgba(242, 242, 247, 255)"_s;
+#endif
 
         sidebar->setStyleSheet(uR"(
             QScrollArea, QScrollArea > QWidget > QWidget {
@@ -590,9 +606,10 @@ namespace MacOSStyle
                 height: 0px;
             }
             TransferListFiltersWidget {
+                background-color: %3;
                 border-right: 1px solid %2;
             }
-        )"_s.arg(scrollbarHandle, border));
+        )"_s.arg(scrollbarHandle, border, sidebarBg));
     }
 
     void polishTransferList(QTreeView *view)
@@ -805,8 +822,12 @@ namespace MacOSStyle
 
     void polishPreferencesDialog(QDialog *dialog, QListWidget *sidebar, QWidget *contentRoot)
     {
+#ifdef Q_OS_MACOS
         if (dialog)
             MacUtils::configureDialogWindow(dialog);
+#else
+        Q_UNUSED(dialog);
+#endif
 
         if (sidebar)
         {
@@ -823,7 +844,9 @@ namespace MacOSStyle
             sidebar->setIconSize(QSize(18, 18));
             sidebar->setSpacing(2);
             sidebar->setFixedWidth(180);
+#ifdef Q_OS_MACOS
             sidebar->setAttribute(Qt::WA_MacShowFocusRect, false);
+#endif
             sidebar->setFrameShape(QFrame::NoFrame);
 
             sidebar->setStyleSheet(uR"(
@@ -861,7 +884,9 @@ namespace MacOSStyle
         if (!dialog)
             return;
 
+#ifdef Q_OS_MACOS
         MacUtils::configureDialogWindow(dialog);
+#endif
         polishDialogCards(dialog);
     }
 }

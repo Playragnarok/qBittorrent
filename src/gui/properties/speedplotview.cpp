@@ -41,10 +41,7 @@
 #include "base/global.h"
 #include "base/unicodestrings.h"
 #include "base/utils/misc.h"
-
-#ifdef Q_OS_MACOS
 #include "gui/macosstyle.h"
-#endif
 
 namespace
 {
@@ -169,7 +166,6 @@ SpeedPlotView::SpeedPlotView(QWidget *parent)
     : QGraphicsView {parent}
 {
     QPen greenPen;
-#ifdef Q_OS_MACOS
     greenPen.setWidthF(1.8);
     greenPen.setCapStyle(Qt::RoundCap);
     greenPen.setJoinStyle(Qt::RoundJoin);
@@ -179,13 +175,6 @@ SpeedPlotView::SpeedPlotView(QWidget *parent)
     bluePen.setCapStyle(Qt::RoundCap);
     bluePen.setJoinStyle(Qt::RoundJoin);
     bluePen.setColor(QColor(0, 122, 255));
-#else
-    greenPen.setWidthF(1.5);
-    greenPen.setColor(QColor(134, 196, 63));
-    QPen bluePen;
-    bluePen.setWidthF(1.5);
-    bluePen.setColor(QColor(50, 153, 255));
-#endif
 
     m_properties[UP] = GraphProperties(tr("Total Upload"), bluePen);
     m_properties[DOWN] = GraphProperties(tr("Total Download"), greenPen);
@@ -390,7 +379,6 @@ void SpeedPlotView::paintEvent(QPaintEvent *)
                 break;
         }
 
-#ifdef Q_OS_MACOS
         if ((points.size() >= 2) && ((id == UP) || (id == DOWN)))
         {
             QPainterPath areaPath;
@@ -409,7 +397,6 @@ void SpeedPlotView::paintEvent(QPaintEvent *)
             grad.setColorAt(1.0, fillBottom);
             painter.fillPath(areaPath, grad);
         }
-#endif
 
         painter.setPen(m_properties[static_cast<GraphID>(id)].pen);
         painter.drawPolyline(points.data(), points.size());
@@ -433,16 +420,11 @@ void SpeedPlotView::paintEvent(QPaintEvent *)
 
     QRectF legendBackgroundRect(QPoint(legendTopLeft.x() - 4, legendTopLeft.y() - 4), QSizeF(legendWidth + 8, legendHeight + 8));
     QColor legendBackgroundColor = QWidget::palette().color(QWidget::backgroundRole());
-#ifdef Q_OS_MACOS
     legendBackgroundColor.setAlpha(185);
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setPen(QPen(MacOSStyle::cardBorderColor(), 1.0));
     painter.setBrush(legendBackgroundColor);
     painter.drawRoundedRect(legendBackgroundRect, 6, 6);
-#else
-    legendBackgroundColor.setAlpha(128);  // 50% transparent
-    painter.fillRect(legendBackgroundRect, legendBackgroundColor);
-#endif
 
     i = 0;
     for (const auto &property : asConst(m_properties))

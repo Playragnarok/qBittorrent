@@ -178,7 +178,6 @@ void PiecesBar::mouseMoveEvent(QMouseEvent *e)
 void PiecesBar::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
-#ifdef Q_OS_MACOS
     painter.setRenderHint(QPainter::Antialiasing, true);
     const qreal radius = 4.5;
     const QRectF outerRect {0.5, 0.5, width() - 1.0, height() - 1.0};
@@ -212,34 +211,6 @@ void PiecesBar::paintEvent(QPaintEvent *)
     painter.setPen(QPen(borderColor(), 1.0));
     painter.setBrush(Qt::NoBrush);
     painter.drawRoundedRect(outerRect, radius, radius);
-#else
-    QRect imageRect(borderWidth, borderWidth, width() - 2 * borderWidth, height() - 2 * borderWidth);
-    if (m_image.isNull())
-    {
-        painter.setBrush(backgroundColor());
-        painter.drawRect(imageRect);
-    }
-    else
-    {
-        if (m_image.width() != imageRect.width())
-        {
-            if (const QImage image = renderImage(); !image.isNull())
-                m_image = image;
-        }
-        painter.drawImage(imageRect, m_image);
-    }
-
-    if (!m_highlightedRegion.isNull())
-    {
-        QRect targetHighlightRect {m_highlightedRegion.adjusted(borderWidth, borderWidth, borderWidth, height() - 2 * borderWidth)};
-        painter.fillRect(targetHighlightRect, highlightedPieceColor());
-    }
-
-    QPainterPath border;
-    border.addRect(0, 0, width(), height());
-    painter.setPen(borderColor());
-    painter.drawPath(border);
-#endif
 }
 
 void PiecesBar::redraw()

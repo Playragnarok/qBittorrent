@@ -36,9 +36,7 @@
 #include <QStyleOptionViewItem>
 #include <QVBoxLayout>
 
-#ifdef Q_OS_MACOS
 #include "macosstyle.h"
-#endif
 
 namespace
 {
@@ -52,7 +50,6 @@ namespace
         {
             QPainter painter {this};
 
-#ifdef Q_OS_MACOS
             painter.setRenderHint(QPainter::Antialiasing, true);
 
             const QColor headerColor = MacOSStyle::secondaryTextColor();
@@ -82,19 +79,6 @@ namespace
             const QRect textRect {24, 0, std::max(0, width() - 30), height()};
             painter.setPen(headerColor);
             painter.drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter, text());
-#else
-            QStyleOptionViewItem indicatorOption;
-            indicatorOption.initFrom(this);
-            indicatorOption.rect = style()->subElementRect(QStyle::SE_CheckBoxIndicator, &indicatorOption, this);
-            indicatorOption.state |= (QStyle::State_Children
-                | (isChecked() ? QStyle::State_Open : QStyle::State_None));
-            style()->drawPrimitive(QStyle::PE_IndicatorBranch, &indicatorOption, &painter, this);
-
-            QStyleOptionButton labelOption;
-            initStyleOption(&labelOption);
-            labelOption.rect = style()->subElementRect(QStyle::SE_CheckBoxContents, &labelOption, this);
-            style()->drawControl(QStyle::CE_CheckBoxLabel, &labelOption, &painter, this);
-#endif
         }
     };
 }
@@ -105,26 +89,15 @@ TransferListFiltersWidgetItem::TransferListFiltersWidgetItem(const QString &capt
     , m_filterWidget {filterWidget}
 {
     QFont font;
-#ifdef Q_OS_MACOS
     font.setPointSizeF(11.0);
     font.setWeight(QFont::DemiBold);
     m_caption->setFont(font);
     m_caption->setFixedHeight(22);
     m_caption->setCursor(Qt::PointingHandCursor);
-#else
-    font.setBold(true);
-    font.setCapitalization(QFont::AllUppercase);
-    m_caption->setFont(font);
-#endif
 
     auto *layout = new QVBoxLayout(this);
-#ifdef Q_OS_MACOS
     layout->setContentsMargins(0, 6, 0, 2);
     layout->setSpacing(3);
-#else
-    layout->setContentsMargins(0, 2, 0, 0);
-    layout->setSpacing(2);
-#endif
     layout->setAlignment(Qt::AlignLeft | Qt::AlignTop);
     layout->addWidget(m_caption);
     layout->addWidget(m_filterWidget);

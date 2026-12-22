@@ -30,12 +30,12 @@
 
 #include <QTabBar>
 
+#include "macosstyle.h"
+#include "uithememanager.h"
+
 #ifdef Q_OS_MACOS
 #include <QPaintEvent>
 #include <QStyle>
-
-#include "macosstyle.h"
-#include "uithememanager.h"
 #endif
 
 HidableTabWidget::HidableTabWidget(QWidget *parent)
@@ -44,13 +44,11 @@ HidableTabWidget::HidableTabWidget(QWidget *parent)
     // Skip single tab in keyboard navigation (no point navigating to it)
     tabBar()->setFocusPolicy(Qt::NoFocus);
 
-#ifdef Q_OS_MACOS
     MacOSStyle::polishTabWidget(this);
     connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this]
     {
         MacOSStyle::polishTabWidget(this);
     });
-#endif
 }
 
 void HidableTabWidget::tabInserted(const int index)

@@ -36,8 +36,8 @@
 #include "uithememanager.h"
 #include "utils.h"
 
-#ifdef Q_OS_MACOS
 #include "macosstyle.h"
+#ifdef Q_OS_MACOS
 #include "macutilities.h"
 #endif
 
@@ -70,6 +70,7 @@ DeletionConfirmationDialog::DeletionConfirmationDialog(QWidget *parent, const in
     m_ui->checkRemoveContent->setChecked(removeTorrentContent);
 #ifdef Q_OS_MACOS
     MacUtils::configureDialogWindow(this);
+#endif
     MacOSStyle::polishDialogCards(this);
 
     const auto updateDestructiveButtonStyle = [this](const bool removeContent)
@@ -118,19 +119,12 @@ DeletionConfirmationDialog::DeletionConfirmationDialog(QWidget *parent, const in
         }
     };
     updateDestructiveButtonStyle(removeTorrentContent);
-#endif
-    connect(m_ui->checkRemoveContent, &QCheckBox::clicked, this, [this
-#ifdef Q_OS_MACOS
-        , updateDestructiveButtonStyle
-#endif
-    ]
+    connect(m_ui->checkRemoveContent, &QCheckBox::clicked, this, [this, updateDestructiveButtonStyle]
     {
         const bool removeTorrentContent = m_ui->checkRemoveContent->isChecked();
         m_ui->rememberBtn->setEnabled(removeTorrentContent != Preferences::instance()->removeTorrentContent());
         m_ui->buttonBox->button(QDialogButtonBox::Ok)->setText(removeTorrentContent ? tr("Remove torrent and content") : tr("Remove torrent"));
-#ifdef Q_OS_MACOS
         updateDestructiveButtonStyle(removeTorrentContent);
-#endif
     });
     m_ui->buttonBox->button(QDialogButtonBox::Ok)->setText(removeTorrentContent ? tr("Remove torrent and content") : tr("Remove torrent"));
     m_ui->buttonBox->button(QDialogButtonBox::Cancel)->setFocus();

@@ -111,10 +111,10 @@
 #include "plugins/pluginsdialog.h"
 #endif
 
+#include "macosstyle.h"
 #ifdef Q_OS_MACOS
 #include "macosdockbadge/badger.h"
 #include "macosstatusitem/statusitem.h"
-#include "macosstyle.h"
 #include "macutilities.h"
 #endif
 #if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
@@ -239,11 +239,9 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     connect(m_tabs.data(), &QTabWidget::currentChanged, this, &MainWindow::tabChanged);
 
     m_splitter = new QSplitter(Qt::Horizontal, this);
-#ifdef Q_OS_MACOS
     m_tabs->setContentsMargins(0, 0, 0, 0);
     m_splitter->setContentsMargins(0, 0, 0, 0);
     m_splitter->setHandleWidth(1);
-#endif
 
     // Torrent filter
     auto *columnFilterSpacer = new QWidget;
@@ -251,31 +249,21 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
 
     m_columnFilterEdit = new LineEdit;
     m_columnFilterEdit->setContextMenuPolicy(Qt::CustomContextMenu);
-#ifdef Q_OS_MACOS
     m_columnFilterEdit->setFixedWidth(205);
-#else
-    m_columnFilterEdit->setFixedWidth(200);
-#endif
     m_columnFilterEdit->setPlaceholderText(tr("Filter torrents..."));
     m_columnFilterEdit->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     connect(m_columnFilterEdit, &QWidget::customContextMenuRequested, this, &MainWindow::showFilterContextMenu);
 
     m_columnFilterComboBox = new QComboBox;
-#ifdef Q_OS_MACOS
     m_columnFilterComboBox->setFixedHeight(26);
-#endif
 
     auto *columnFilterLabel = new QLabel(tr("Filter by:"));
     columnFilterLabel->setBuddy(m_columnFilterComboBox);
-#ifdef Q_OS_MACOS
     columnFilterLabel->hide();
-#endif
 
     QHBoxLayout *columnFilterLayout = new QHBoxLayout;
     columnFilterLayout->setContentsMargins(0, 0, 0, 0);
-#ifdef Q_OS_MACOS
     columnFilterLayout->setSpacing(6);
-#endif
     columnFilterLayout->addWidget(columnFilterSpacer);
     columnFilterLayout->addWidget(m_columnFilterEdit);
     columnFilterLayout->addWidget(columnFilterLabel, 0);
@@ -294,11 +282,7 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     m_transferListWidget->setAccessibleName(tr("Transfers"));
     m_splitter->addWidget(m_transferListWidget);
     m_splitter->setCollapsible(0, false);
-    m_tabs->addTab(m_splitter,
-#ifndef Q_OS_MACOS
-        UIThemeManager::instance()->getIcon(u"folder-remote"_s),
-#endif
-        tr("Transfers"));
+    m_tabs->addTab(m_splitter, tr("Transfers"));
     // Filter types
     const QList<TransferListModel::Column> filterTypes = {
         TransferListModel::Column::TR_NAME
@@ -314,17 +298,14 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     connect(m_columnFilterEdit, &LineEdit::textUpdated, this, &MainWindow::applyTransferListFilter);
     connect(m_splitter, &QSplitter::splitterMoved, this, &MainWindow::saveSplitterSettings);
 
-#ifdef Q_OS_MACOS
     m_ui->centralWidgetLayout->setContentsMargins(0, 0, 0, 0);
     m_ui->centralWidgetLayout->setSpacing(0);
-#endif
 
     m_ui->centralWidgetLayout->addWidget(m_tabs);
 
     m_queueSeparator = m_ui->toolBar->insertSeparator(m_ui->actionTopQueuePos);
     m_queueSeparatorMenu = m_ui->menuEdit->insertSeparator(m_ui->actionTopQueuePos);
 
-#ifdef Q_OS_MACOS
     QList<QWidget *> macToolbarSeparators;
     for (QAction *action : asConst(m_ui->toolBar->actions()))
     {
@@ -359,7 +340,6 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
             line->setPalette(pal);
         }
     });
-#endif // Q_OS_MACOS
 
     // Transfer list slots
     connect(m_ui->actionStart, &QAction::triggered, m_transferListWidget, &TransferListWidget::startSelectedTorrents);
@@ -1481,7 +1461,6 @@ void MainWindow::loadPreferences()
     }
 
     // Queueing System
-#ifdef Q_OS_MACOS
     m_transferListWidget->hideQueuePosColumn(true);
     m_ui->actionDecreaseQueuePos->setVisible(true);
     m_ui->actionIncreaseQueuePos->setVisible(true);
@@ -1489,34 +1468,6 @@ void MainWindow::loadPreferences()
     m_ui->actionBottomQueuePos->setVisible(true);
     m_queueSeparator->setVisible(true);
     m_queueSeparatorMenu->setVisible(true);
-#else
-    if (BitTorrent::Session::instance()->isQueueingSystemEnabled())
-    {
-        if (!m_ui->actionDecreaseQueuePos->isVisible())
-        {
-            m_transferListWidget->hideQueuePosColumn(false);
-            m_ui->actionDecreaseQueuePos->setVisible(true);
-            m_ui->actionIncreaseQueuePos->setVisible(true);
-            m_ui->actionTopQueuePos->setVisible(true);
-            m_ui->actionBottomQueuePos->setVisible(true);
-            m_queueSeparator->setVisible(true);
-            m_queueSeparatorMenu->setVisible(true);
-        }
-    }
-    else
-    {
-        if (m_ui->actionDecreaseQueuePos->isVisible())
-        {
-            m_transferListWidget->hideQueuePosColumn(true);
-            m_ui->actionDecreaseQueuePos->setVisible(false);
-            m_ui->actionIncreaseQueuePos->setVisible(false);
-            m_ui->actionTopQueuePos->setVisible(false);
-            m_ui->actionBottomQueuePos->setVisible(false);
-            m_queueSeparator->setVisible(false);
-            m_queueSeparatorMenu->setVisible(false);
-        }
-    }
-#endif
 
     // Torrent properties
     if (m_propertiesWidget)

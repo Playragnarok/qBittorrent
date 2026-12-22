@@ -1,0 +1,621 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Release tag name (e.g. v1.0.0)"
+        required: true
+        type: string
+      prerelease:
+        description: "Mark release as prerelease"
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  LIBTORRENT_VERSION: "2.0.16"
+  BOOST_MAJOR: "1"
+  BOOST_MINOR: "91"
+  BOOST_PATCH: "0"
+  BOOST_SHA256: "5734305f40a76c30f951c9abd409a45a2a19fb546efe4162119250bbe4d3a463"
+  UBUNTU_BOOST_MINOR: "77"
+  UBUNTU_BOOST_SHA256: "5347464af5b14ac54bb945dc68f1dd7c56f0dad7262816b956138fc53bcc0131"
+  QT_MAC_WIN_VERSION: "6.12.1"
+  QT_LINUX_VERSION: "6.10.3"
+
+jobs:
+  build-macos:
+    name: Build macOS (${{ matrix.arch }}, ${{ matrix.qbt_gui }})
+    runs-on: ${{ matrix.os }}
+    permissions:
+      actions: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            arch: arm64
+          - os: macos-15-intel
+            arch: x86_64
+        qbt_gui: ["GUI=ON", "GUI=OFF"]
+
+    env:
+      boost_path: "${{ github.workspace }}/../boost"
+      libtorrent_path: "${{ github.workspace }}/../libtorrent"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install dependencies
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+        env:
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+        with:
+          timeout_seconds: 90
+          retry_wait_seconds: 20
+          max_attempts: 6
+          command: |
+            brew update > /dev/null
+            brew install openssl@3 zlib
+            echo "CMAKE_PREFIX_PATH=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
+
+      - name: Setup ccache
+        uses: Chocobo1/setup-ccache-action@ccc034167d57f9a0f3248c21b633819fcf331757 # v1.5.11
+        with:
+          store_cache: true
+          update_packager_index: false
+          ccache_options: |
+            max_size=1G
+
+      - name: Install boost
+        run: |
+          boost_url="https://archives.boost.io/release/${BOOST_MAJOR}.${BOOST_MINOR}.${BOOST_PATCH}/source/boost_${BOOST_MAJOR}_${BOOST_MINOR}_${BOOST_PATCH}.tar.gz"
+          boost_url2="https://sourceforge.net/projects/boost/files/boost/${BOOST_MAJOR}.${BOOST_MINOR}.${BOOST_PATCH}/boost_${BOOST_MAJOR}_${BOOST_MINOR}_${BOOST_PATCH}.tar.gz"
+          boost_checksum="${BOOST_SHA256}  ${RUNNER_TEMP}/boost.tar.gz"
+          set +e
+          curl -L -o "${RUNNER_TEMP}/boost.tar.gz" "$boost_url"
+          echo "$boost_checksum" | shasum -a 256 -c - && \
+            tar -xf "${RUNNER_TEMP}/boost.tar.gz" -C "${GITHUB_WORKSPACE}/.."; _exitCode="$?"
+          if [ "$_exitCode" -ne "0" ]; then
+            curl -L -o "${RUNNER_TEMP}/boost.tar.gz" "$boost_url2"
+            echo "$boost_checksum" | shasum -a 256 -c - && \
+              tar -xf "${RUNNER_TEMP}/boost.tar.gz" -C "${GITHUB_WORKSPACE}/.."; _exitCode="$?"
+          fi
+          if [ "$_exitCode" -ne "0" ]; then
+            exit "$_exitCode"
+          fi
+          mv "${GITHUB_WORKSPACE}/.."/boost_* "${boost_path}"
+          cd "${boost_path}"
+          ./bootstrap.sh
+          ./b2 stage --stagedir=./ --with-headers
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: ${{ env.QT_MAC_WIN_VERSION }}
+          archives: qtbase qtdeclarative qtsvg qttools
+          modules: qtimageformats
+          cache: true
+
+      - name: Install libtorrent
+        run: |
+          git clone \
+            --branch "v${LIBTORRENT_VERSION}" \
+            --depth 1 \
+            --recurse-submodules \
+            https://github.com/arvidn/libtorrent.git \
+            "${libtorrent_path}"
+          cd "${libtorrent_path}"
+          cmake \
+            -B build \
+            -G "Ninja" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_STANDARD=20 \
+            -DBOOST_ROOT="${boost_path}/lib/cmake" \
+            -Ddeprecated-functions=OFF
+          cmake --build build
+          sudo cmake --install build
+
+      - name: Build qBittorrent
+        env:
+          QBT_GUI: ${{ matrix.qbt_gui }}
+        run: |
+          cmake \
+            -B build \
+            -G "Ninja" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBOOST_ROOT="${boost_path}/lib/cmake" \
+            -DVERBOSE_CONFIGURE=ON \
+            "-D${QBT_GUI}"
+          cmake --build build
+          if [ "$QBT_GUI" = "GUI=ON" ]; then
+            build/qbittorrent.app/Contents/MacOS/qbittorrent -v
+          else
+            build/qbittorrent-nox.app/Contents/MacOS/qbittorrent-nox -v
+          fi
+
+      - name: Package DMG
+        env:
+          QBT_GUI: ${{ matrix.qbt_gui }}
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          appName="qbittorrent"
+          if [ "$QBT_GUI" = "GUI=OFF" ]; then
+            appName="qbittorrent-nox"
+          fi
+          pushd build
+          macdeployqt "$appName.app" -no-strip
+          xattr -cr "$appName.app"
+          codesign --force --sign - \
+            "$appName.app/Contents/Frameworks"/* \
+            "$appName.app/Contents/MacOS/$appName" \
+            "$appName.app"
+          codesign --verify --deep --strict -v "$appName.app"
+          dmgName="${appName}-macOS-${TARGET_ARCH}.dmg"
+          PACKAGE_RETRY=0
+          while [ "$PACKAGE_RETRY" -lt "3" ]; do
+            if hdiutil create -fs HFS+ -srcfolder "$appName.app" -volname "$appName" "$dmgName"; then
+              break
+            fi
+            sleep 5
+            PACKAGE_RETRY=$((PACKAGE_RETRY + 1))
+            echo "Retry $PACKAGE_RETRY..."
+          done
+          popd
+          mkdir -p release-assets
+          cp "build/${dmgName}" release-assets/
+
+      - name: Upload macOS release asset
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos-${{ matrix.arch }}-${{ matrix.qbt_gui }}
+          path: release-assets/*
+
+  build-windows:
+    name: Build Windows (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    permissions:
+      actions: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: x64
+            qt_arch: win64_msvc2022_64
+          - os: windows-11-arm
+            arch: arm64
+            qt_arch: win64_msvc2022_arm64
+
+    env:
+      boost_path: "${{ github.workspace }}/../boost"
+      libtorrent_path: "${{ github.workspace }}/../libtorrent"
+      vcpkg_path: "c:/vcpkg"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup devcmd
+        uses: TheMrMilchmann/setup-msvc-dev@b01428496a7be6ea8716337c299ffccc9fadc0c8 # v4.1.1
+        with:
+          arch: ${{ matrix.arch }}
+
+      - name: Install build tools
+        run: |
+          if ((Get-Command "ninja.exe" -ErrorAction SilentlyContinue) -eq $null)
+          {
+            choco install ninja
+          }
+          where.exe ninja
+          ninja --version
+
+      - name: Set variables for vcpkg
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            core.exportVariable('ACTIONS_CACHE_URL', (process.env.ACTIONS_CACHE_URL || ''));
+            core.exportVariable('ACTIONS_RUNTIME_TOKEN', (process.env.ACTIONS_RUNTIME_TOKEN || ''));
+
+      - name: Install dependencies with vcpkg
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          New-Item `
+            -Force `
+            -ItemType File `
+            -Path "${env:vcpkg_path}/triplets_overlay/${env:TARGET_ARCH}-windows-static-md-release.cmake"
+          Add-Content `
+            -Path "${env:vcpkg_path}/triplets_overlay/${env:TARGET_ARCH}-windows-static-md-release.cmake" `
+            -Value @("set(VCPKG_TARGET_ARCHITECTURE ${env:TARGET_ARCH})",
+              "set(VCPKG_LIBRARY_LINKAGE static)",
+              "set(VCPKG_CRT_LINKAGE dynamic)",
+              "set(VCPKG_BUILD_TYPE release)")
+          $packages = `
+            "boost-build:${env:TARGET_ARCH}-windows-static-md-release",
+            "openssl:${env:TARGET_ARCH}-windows-static-md-release",
+            "zlib:${env:TARGET_ARCH}-windows-static-md-release"
+          & "${env:vcpkg_path}/vcpkg.exe" upgrade `
+            --no-dry-run `
+            --overlay-triplets="${env:vcpkg_path}/triplets_overlay"
+          & "${env:vcpkg_path}/vcpkg.exe" install `
+            --binarysource="clear;x-gha,readwrite" `
+            --clean-after-build `
+            --overlay-triplets="${env:vcpkg_path}/triplets_overlay" `
+            $packages
+
+      - name: Install boost
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          $boost_url = "https://archives.boost.io/release/${env:BOOST_MAJOR}.${env:BOOST_MINOR}.${env:BOOST_PATCH}/source/boost_${env:BOOST_MAJOR}_${env:BOOST_MINOR}_${env:BOOST_PATCH}.tar.gz"
+          $boost_url2 = "https://sourceforge.net/projects/boost/files/boost/${env:BOOST_MAJOR}.${env:BOOST_MINOR}.${env:BOOST_PATCH}/boost_${env:BOOST_MAJOR}_${env:BOOST_MINOR}_${env:BOOST_PATCH}.tar.gz"
+          curl -L -o "${env:RUNNER_TEMP}/boost.tar.gz" "$boost_url"
+          if ((Get-FileHash -Algorithm SHA256 "${env:RUNNER_TEMP}/boost.tar.gz" -ErrorAction SilentlyContinue).Hash -ne "${env:BOOST_SHA256}")
+          {
+            curl -L -o "${env:RUNNER_TEMP}/boost.tar.gz" "$boost_url2"
+            if ((Get-FileHash -Algorithm SHA256 "${env:RUNNER_TEMP}/boost.tar.gz").Hash -ne "${env:BOOST_SHA256}")
+            {
+              throw "boost.tar.gz does not match its expected SHA-256"
+            }
+          }
+          tar -xf "${env:RUNNER_TEMP}/boost.tar.gz" -C "${env:GITHUB_WORKSPACE}/.."
+          move "${env:GITHUB_WORKSPACE}/../boost_*" "${env:boost_path}"
+          cd "${env:boost_path}"
+          & "${env:vcpkg_path}/installed/${env:TARGET_ARCH}-windows-static-md-release/tools/boost-build/b2.exe" `
+            stage `
+            toolset=msvc `
+            --stagedir=.\ `
+            --with-headers
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: ${{ env.QT_MAC_WIN_VERSION }}
+          arch: ${{ matrix.qt_arch }}
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@076e1659807d0b362a3ed684d54c2e9c775eb9c7
+          archives: qtbase qtsvg qttools
+          modules: qtimageformats
+          cache: true
+
+      - name: Install libtorrent
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          git clone `
+            --branch "v${env:LIBTORRENT_VERSION}" `
+            --depth 1 `
+            --recurse-submodules `
+            https://github.com/arvidn/libtorrent.git `
+            "${env:libtorrent_path}"
+          cd "${env:libtorrent_path}"
+          $env:CFLAGS += " /guard:cf"
+          $env:CXXFLAGS += " /guard:cf"
+          $env:LDFLAGS += " /GUARD:CF"
+          cmake `
+            -B build `
+            -G "Ninja" `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_CXX_STANDARD=20 `
+            -DCMAKE_INSTALL_PREFIX="${env:libtorrent_path}/install" `
+            -DCMAKE_TOOLCHAIN_FILE="${env:vcpkg_path}/scripts/buildsystems/vcpkg.cmake" `
+            -DBOOST_ROOT="${env:boost_path}/lib/cmake" `
+            -DBUILD_SHARED_LIBS=OFF `
+            -Ddeprecated-functions=OFF `
+            -Dstatic_runtime=OFF `
+            -DVCPKG_TARGET_TRIPLET="${env:TARGET_ARCH}-windows-static-md-release"
+          cmake --build build
+          cmake --install build
+
+      - name: Build qBittorrent
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          cmake `
+            -B build `
+            -G "Ninja" `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_TOOLCHAIN_FILE="${env:vcpkg_path}/scripts/buildsystems/vcpkg.cmake" `
+            -DBOOST_ROOT="${env:boost_path}/lib/cmake" `
+            -DLibtorrentRasterbar_DIR="${env:libtorrent_path}/install/lib/cmake/LibtorrentRasterbar" `
+            -DMSVC_RUNTIME_DYNAMIC=ON `
+            -DVCPKG_TARGET_TRIPLET="${env:TARGET_ARCH}-windows-static-md-release" `
+            -DVERBOSE_CONFIGURE=ON
+          cmake --build build
+
+      - name: Install NSIS
+        uses: repolevedavaj/install-nsis@65a75ea79c3d1ddde868e98b7f9447e2e623401c # v1.3.0
+        with:
+          nsis-version: "3.12"
+
+      - name: Package Windows installer and portable archive
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          mkdir -Force dist-pkg/qBittorrent
+          copy build/qbittorrent.exe dist-pkg/qBittorrent
+          copy dist/windows/qt.conf dist-pkg/qBittorrent
+          copy "${env:Qt_ROOT_DIR}/bin/Qt6Core.dll" dist-pkg/qBittorrent
+          copy "${env:Qt_ROOT_DIR}/bin/Qt6Gui.dll" dist-pkg/qBittorrent
+          copy "${env:Qt_ROOT_DIR}/bin/Qt6Network.dll" dist-pkg/qBittorrent
+          copy "${env:Qt_ROOT_DIR}/bin/Qt6Sql.dll" dist-pkg/qBittorrent
+          copy "${env:Qt_ROOT_DIR}/bin/Qt6Svg.dll" dist-pkg/qBittorrent
+          copy "${env:Qt_ROOT_DIR}/bin/Qt6Widgets.dll" dist-pkg/qBittorrent
+          copy "${env:Qt_ROOT_DIR}/bin/Qt6Xml.dll" dist-pkg/qBittorrent
+          mkdir -Force dist-pkg/qBittorrent/plugins/iconengines
+          copy "${env:Qt_ROOT_DIR}/plugins/iconengines/qsvgicon.dll" dist-pkg/qBittorrent/plugins/iconengines
+          mkdir -Force dist-pkg/qBittorrent/plugins/imageformats
+          copy "${env:Qt_ROOT_DIR}/plugins/imageformats/*.dll" dist-pkg/qBittorrent/plugins/imageformats
+          mkdir -Force dist-pkg/qBittorrent/plugins/platforms
+          copy "${env:Qt_ROOT_DIR}/plugins/platforms/qwindows.dll" dist-pkg/qBittorrent/plugins/platforms
+          mkdir -Force dist-pkg/qBittorrent/plugins/sqldrivers
+          copy "${env:Qt_ROOT_DIR}/plugins/sqldrivers/qsqlite.dll" dist-pkg/qBittorrent/plugins/sqldrivers
+          mkdir -Force dist-pkg/qBittorrent/plugins/styles
+          copy "${env:Qt_ROOT_DIR}/plugins/styles/qmodernwindowsstyle.dll" dist-pkg/qBittorrent/plugins/styles
+          mkdir -Force dist-pkg/qBittorrent/plugins/tls
+          copy "${env:Qt_ROOT_DIR}/plugins/tls/qschannelbackend.dll" dist-pkg/qBittorrent/plugins/tls
+
+          mkdir -Force release-assets
+          Compress-Archive `
+            -Path "dist-pkg/qBittorrent" `
+            -DestinationPath "release-assets/qbittorrent-Windows-${env:TARGET_ARCH}-portable.zip" `
+            -Force
+
+          7z x -o"dist/windows/" "dist/windows/NSISPlugins.zip"
+          makensis `
+            /DQBT_CPU_ARCH="${env:TARGET_ARCH}" `
+            /DQBT_DIST_DIR="../../dist-pkg/qBittorrent" `
+            dist/windows/qbittorrent.nsi
+          move "dist/windows/qbittorrent_*_setup.exe" "release-assets/qbittorrent-Windows-${env:TARGET_ARCH}-setup.exe"
+
+      - name: Upload Windows release assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-windows-${{ matrix.arch }}
+          path: release-assets/*
+
+  build-linux:
+    name: Build Linux (${{ matrix.arch }}, ${{ matrix.qbt_gui }})
+    runs-on: ${{ matrix.os }}
+    permissions:
+      actions: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: x86_64
+            qt_host: linux
+            qt_arch: linux_gcc_64
+            linuxdeploy_arch: x86_64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+            qt_host: linux_arm64
+            qt_arch: linux_gcc_arm64
+            linuxdeploy_arch: aarch64
+        qbt_gui: ["GUI=ON", "GUI=OFF"]
+
+    env:
+      boost_path: "${{ github.workspace }}/../boost"
+      harden_flags: "-D_FORTIFY_SOURCE=3 -D_GLIBCXX_ASSERTIONS"
+      libtorrent_path: "${{ github.workspace }}/../libtorrent"
+      APPIMAGE_EXTRACT_AND_RUN: "1"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y \
+            build-essential cmake ninja-build \
+            libssl-dev zlib1g-dev
+
+      - name: Setup ccache
+        uses: Chocobo1/setup-ccache-action@ccc034167d57f9a0f3248c21b633819fcf331757 # v1.5.11
+        with:
+          store_cache: true
+          update_packager_index: false
+          ccache_options: |
+            max_size=1G
+
+      - name: Install boost
+        run: |
+          boost_url="https://archives.boost.io/release/${BOOST_MAJOR}.${UBUNTU_BOOST_MINOR}.${BOOST_PATCH}/source/boost_${BOOST_MAJOR}_${UBUNTU_BOOST_MINOR}_${BOOST_PATCH}.tar.gz"
+          boost_url2="https://sourceforge.net/projects/boost/files/boost/${BOOST_MAJOR}.${UBUNTU_BOOST_MINOR}.${BOOST_PATCH}/boost_${BOOST_MAJOR}_${UBUNTU_BOOST_MINOR}_${BOOST_PATCH}.tar.gz"
+          boost_checksum="${UBUNTU_BOOST_SHA256}  ${RUNNER_TEMP}/boost.tar.gz"
+          set +e
+          curl -L -o "${RUNNER_TEMP}/boost.tar.gz" "$boost_url"
+          echo "$boost_checksum" | sha256sum -c - && \
+            tar -xf "${RUNNER_TEMP}/boost.tar.gz" -C "${GITHUB_WORKSPACE}/.."; _exitCode="$?"
+          if [ "$_exitCode" -ne "0" ]; then
+            curl -L -o "${RUNNER_TEMP}/boost.tar.gz" "$boost_url2"
+            echo "$boost_checksum" | sha256sum -c - && \
+              tar -xf "${RUNNER_TEMP}/boost.tar.gz" -C "${GITHUB_WORKSPACE}/.."; _exitCode="$?"
+          fi
+          if [ "$_exitCode" -ne "0" ]; then
+            exit "$_exitCode"
+          fi
+          mv "${GITHUB_WORKSPACE}/.."/boost_* "${boost_path}"
+          cd "${boost_path}"
+          ./bootstrap.sh
+          ./b2 stage --stagedir=./ --with-headers
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: ${{ env.QT_LINUX_VERSION }}
+          host: ${{ matrix.qt_host }}
+          arch: ${{ matrix.qt_arch }}
+          archives: icu qtbase qtdeclarative qtsvg qttools
+          modules: qtimageformats
+          cache: true
+
+      - name: Install libtorrent
+        run: |
+          git clone \
+            --branch "v${LIBTORRENT_VERSION}" \
+            --depth 1 \
+            --recurse-submodules \
+            https://github.com/arvidn/libtorrent.git \
+            "${libtorrent_path}"
+          cd "${libtorrent_path}"
+          CFLAGS="$CFLAGS ${harden_flags}" \
+          CXXFLAGS="$CXXFLAGS ${harden_flags}" \
+          cmake \
+            -B build \
+            -G "Ninja" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_STANDARD=20 \
+            -DBOOST_ROOT="${boost_path}/lib/cmake" \
+            -Ddeprecated-functions=OFF
+          cmake --build build
+          sudo cmake --install build
+
+      - name: Build qBittorrent
+        env:
+          QBT_GUI: ${{ matrix.qbt_gui }}
+        run: |
+          CFLAGS="$CFLAGS ${harden_flags}" \
+          CXXFLAGS="$CXXFLAGS ${harden_flags}" \
+          LDFLAGS="$LDFLAGS -gz" \
+          cmake \
+            -B build \
+            -G "Ninja" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBOOST_ROOT="${boost_path}/lib/cmake" \
+            -DCMAKE_INSTALL_PREFIX="/usr" \
+            -DVERBOSE_CONFIGURE=ON \
+            "-D${QBT_GUI}"
+          cmake --build build
+          if [ "$QBT_GUI" = "GUI=ON" ]; then
+            QT_QPA_PLATFORM=offscreen build/qbittorrent -v
+          else
+            build/qbittorrent-nox -v
+          fi
+          DESTDIR="qbittorrent" cmake --install build
+
+      - name: Install AppImage tools
+        env:
+          DEPLOY_ARCH: ${{ matrix.linuxdeploy_arch }}
+        run: |
+          curl \
+            -L \
+            -Z \
+            -O "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-${DEPLOY_ARCH}.AppImage" \
+            -O "https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-${DEPLOY_ARCH}.AppImage" \
+            -O "https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous/linuxdeploy-plugin-appimage-${DEPLOY_ARCH}.AppImage"
+          chmod +x \
+            "linuxdeploy-${DEPLOY_ARCH}.AppImage" \
+            "linuxdeploy-plugin-qt-${DEPLOY_ARCH}.AppImage" \
+            "linuxdeploy-plugin-appimage-${DEPLOY_ARCH}.AppImage"
+
+      - name: Prepare files for headless AppImage
+        if: matrix.qbt_gui == 'GUI=OFF'
+        run: |
+          mkdir -p qbittorrent/usr/share/applications
+          cp .github/workflows/helper/appimage/org.qbittorrent.qBittorrent.desktop qbittorrent/usr/share/applications/org.qbittorrent.qBittorrent.desktop
+          mkdir -p qbittorrent/usr/share/icons/hicolor/scalable/apps
+          cp dist/unix/menuicons/scalable/apps/qbittorrent.svg qbittorrent/usr/share/icons/hicolor/scalable/apps/qbittorrent.svg
+
+      - name: Package AppImage
+        env:
+          DEPLOY_ARCH: ${{ matrix.linuxdeploy_arch }}
+          QBT_GUI: ${{ matrix.qbt_gui }}
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          appName="qbittorrent"
+          if [ "$QBT_GUI" = "GUI=OFF" ]; then
+            appName="qbittorrent-nox"
+          fi
+          rm -f \
+            "$QT_PLUGIN_PATH/imageformats/libqtiff.so" \
+            "$QT_PLUGIN_PATH/sqldrivers/libqsqlmimer.so" \
+            "$QT_PLUGIN_PATH/sqldrivers/libqsqlmysql.so" \
+            "$QT_PLUGIN_PATH/sqldrivers/libqsqloci.so"
+          "./linuxdeploy-${DEPLOY_ARCH}.AppImage" --appdir qbittorrent --plugin qt
+          mkdir -p qbittorrent/apprun-hooks
+          rm -f qbittorrent/apprun-hooks/*
+          cp .github/workflows/helper/appimage/export_vars.sh qbittorrent/apprun-hooks/export_vars.sh
+          mkdir -p release-assets
+          NO_APPSTREAM=1 \
+            OUTPUT="release-assets/${appName}-Linux-${TARGET_ARCH}.AppImage" \
+            "./linuxdeploy-${DEPLOY_ARCH}.AppImage" --appdir qbittorrent --output appimage
+
+      - name: Upload Linux release asset
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-linux-${{ matrix.arch }}-${{ matrix.qbt_gui }}
+          path: release-assets/*
+
+  publish:
+    name: Publish GitHub Release
+    needs: [build-macos, build-windows, build-linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download all release assets
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: downloaded-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: downloaded-assets
+        run: |
+          ls -la
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          INPUT_TAG: ${{ inputs.tag_name }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          TAG_NAME="$REF_NAME"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_TAG" ]; then
+            TAG_NAME="$INPUT_TAG"
+          fi
+          if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG_NAME" downloaded-assets/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            PRERELEASE_FLAG=""
+            if [ "$INPUT_PRERELEASE" = "true" ]; then
+              PRERELEASE_FLAG="--prerelease"
+            fi
+            gh release create "$TAG_NAME" downloaded-assets/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "qBittorrent ${TAG_NAME}" \
+              --generate-notes \
+              $PRERELEASE_FLAG
+          fi

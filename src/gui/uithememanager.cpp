@@ -42,10 +42,10 @@
 #include "base/path.h"
 #include "base/profile.h"
 #include "base/preferences.h"
+#include "macosstyle.h"
 #include "uithemecommon.h"
 
 #ifdef Q_OS_MACOS
-#include "macosstyle.h"
 #include "macutilities.h"
 #endif
 
@@ -212,7 +212,6 @@ QIcon UIThemeManager::getIcon(const QString &iconId, [[maybe_unused]] const QStr
     if (iter != icons.end())
         return *iter;
 
-#ifdef Q_OS_MACOS
     if (!m_useCustomTheme)
     {
         const auto resolveMacIcon = [](const QString &id) -> QIcon
@@ -243,7 +242,6 @@ QIcon UIThemeManager::getIcon(const QString &iconId, [[maybe_unused]] const QStr
             return macFallback;
         }
     }
-#endif
 
 #if (defined(Q_OS_UNIX) && !defined(Q_OS_MACOS))
     // Don't cache system icons because users might change them at run time
@@ -326,7 +324,6 @@ QPixmap UIThemeManager::getScaledPixmap(const QString &iconId, const int height)
 
 QColor UIThemeManager::getColor(const QString &id) const
 {
-#ifdef Q_OS_MACOS
     if (!m_useCustomTheme)
     {
         if ((id == u"ProgressBar"_s) || (id == u"PiecesBar.Piece"_s))
@@ -370,7 +367,6 @@ QColor UIThemeManager::getColor(const QString &id) const
         if (const auto it = transferStateMap.constFind(id); it != transferStateMap.cend())
             return MacOSStyle::statusColor(it.value());
     }
-#endif
 
     const QColor color = m_themeSource->getColor(id, (isDarkTheme() ? ColorMode::Dark : ColorMode::Light));
     return color;

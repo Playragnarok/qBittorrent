@@ -35,11 +35,8 @@
 #include <QSpacerItem>
 
 #include "base/global.h"
-#include "gui/uithememanager.h"
-
-#ifdef Q_OS_MACOS
 #include "gui/macosstyle.h"
-#endif
+#include "gui/uithememanager.h"
 
 namespace
 {
@@ -53,25 +50,14 @@ namespace
 
         void setPersistentDown(const bool down)
         {
-#ifdef Q_OS_MACOS
             setChecked(down);
-#else
-            m_persistentDown = down;
-            setDown(down);
-#endif
         }
 
     private:
         void focusOutEvent(QFocusEvent *event) override
         {
             QPushButton::focusOutEvent(event);
-#ifndef Q_OS_MACOS
-            if (m_persistentDown)
-                setDown(true);
-#endif
         }
-
-        bool m_persistentDown = false;
     };
 }
 
@@ -79,28 +65,18 @@ PropTabBar::PropTabBar(QWidget *parent)
     : QHBoxLayout(parent)
 {
     setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-#ifdef Q_OS_MACOS
     setContentsMargins(8, 4, 8, 4);
     setSpacing(4);
-#else
-    setSpacing(3);
-#endif
     m_btnGroup = new QButtonGroup(this);
-#ifdef Q_OS_MACOS
     m_btnGroup->setExclusive(false);
-#endif
 
     const auto setupMacButton = [](QPushButton *btn)
     {
-#ifdef Q_OS_MACOS
         btn->setCheckable(true);
         btn->setFlat(true);
         btn->setFocusPolicy(Qt::NoFocus);
         btn->setCursor(Qt::PointingHandCursor);
         btn->setIconSize(QSize(14, 14));
-#else
-        Q_UNUSED(btn);
-#endif
     };
 
     // General tab

@@ -53,8 +53,8 @@
 #include "uithememanager.h"
 #include "utils.h"
 
-#ifdef Q_OS_MACOS
 #include "macosstyle.h"
+#ifdef Q_OS_MACOS
 #include "macutilities.h"
 #endif
 
@@ -161,6 +161,7 @@ TorrentCreatorDialog::TorrentCreatorDialog(QWidget *parent, const Path &defaultP
 
 #ifdef Q_OS_MACOS
     MacUtils::configureDialogWindow(this);
+#endif
     MacOSStyle::polishDialogCards(this);
     m_ui->label_2->setMinimumHeight(34);
     m_ui->label_2->setStyleSheet(u"border: 1px dashed rgba(128, 128, 128, 95); border-radius: 7px; padding: 6px;"_s);
@@ -168,7 +169,6 @@ TorrentCreatorDialog::TorrentCreatorDialog(QWidget *parent, const Path &defaultP
     {
         MacOSStyle::polishDialogCards(this);
     });
-#endif
 }
 
 TorrentCreatorDialog::~TorrentCreatorDialog()

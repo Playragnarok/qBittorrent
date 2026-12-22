@@ -37,11 +37,8 @@
 #include <QTimer>
 
 #include "base/global.h"
-#include "uithememanager.h"
-
-#ifdef Q_OS_MACOS
 #include "macosstyle.h"
-#endif
+#include "uithememanager.h"
 
 using namespace std::chrono_literals;
 
@@ -62,12 +59,12 @@ LineEdit::LineEdit(QWidget *parent)
 
 #ifdef Q_OS_MACOS
     setAttribute(Qt::WA_MacShowFocusRect, false);
+#endif
     MacOSStyle::polishSearchEdit(this);
     connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this]
     {
         MacOSStyle::polishSearchEdit(this);
     });
-#endif
 
     m_delayedTextChangedTimer->setSingleShot(true);
     connect(m_delayedTextChangedTimer, &QTimer::timeout, this, [this]

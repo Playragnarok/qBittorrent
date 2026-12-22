@@ -75,9 +75,9 @@
 #include "utils.h"
 #include "utils/keysequence.h"
 
+#include "macosstyle.h"
 #ifdef Q_OS_MACOS
 #include "macosshiftclickhandler.h"
-#include "macosstyle.h"
 #include "macutilities.h"
 #endif
 
@@ -181,6 +181,7 @@ TransferListWidget::TransferListWidget(IGUIApplication *app, QWidget *parent)
     setDropIndicatorShown(true);
 #if defined(Q_OS_MACOS)
     setAttribute(Qt::WA_MacShowFocusRect, false);
+#endif
     setIconSize(QSize(18, 18));
     MacOSStyle::polishTransferList(this);
     connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this]
@@ -188,14 +189,11 @@ TransferListWidget::TransferListWidget(IGUIApplication *app, QWidget *parent)
         MacOSStyle::polishTransferList(this);
         viewport()->update();
     });
+#if defined(Q_OS_MACOS)
     new MacOSShiftClickHandler(this);
 #endif
     header()->setFirstSectionMovable(true);
-#ifdef Q_OS_MACOS
     header()->setStretchLastSection(true);
-#else
-    header()->setStretchLastSection(false);
-#endif
     header()->setTextElideMode(Qt::ElideRight);
 
     // Default hidden columns
@@ -251,7 +249,6 @@ TransferListWidget::TransferListWidget(IGUIApplication *app, QWidget *parent)
             resizeColumnToContents(i);
     }
 
-#ifdef Q_OS_MACOS
     hideRemovedColumns(this);
     if (const int statusVis = header()->visualIndex(TransferListModel::TR_STATUS); statusVis > 0)
         header()->moveSection(statusVis, 0);
@@ -268,7 +265,6 @@ TransferListWidget::TransferListWidget(IGUIApplication *app, QWidget *parent)
     {
         sortByColumn(TransferListModel::TR_QUEUE_POSITION, Qt::AscendingOrder);
     }
-#endif
 
     setContextMenuPolicy(Qt::CustomContextMenu);
 
@@ -546,7 +542,6 @@ namespace
     template <typename QueueMethod>
     void applyQueueReorder(TransferListWidget *widget, TransferListModel *listModel, const QList<BitTorrent::TorrentID> &ids, const TransferListModel::MoveDirection direction, const QueueMethod method)
     {
-#ifdef Q_OS_MACOS
         if (const auto *sortModel = qobject_cast<const QSortFilterProxyModel *>(widget->model());
             sortModel && ((sortModel->sortColumn() != TransferListModel::TR_QUEUE_POSITION)
                 || (sortModel->sortOrder() != Qt::AscendingOrder)))
@@ -554,15 +549,9 @@ namespace
             widget->sortByColumn(TransferListModel::TR_QUEUE_POSITION, Qt::AscendingOrder);
         }
         listModel->moveTorrents(ids, direction);
-#else
-        Q_UNUSED(listModel);
-        Q_UNUSED(direction);
-#endif
         (BitTorrent::Session::instance()->*method)(ids);
-#ifdef Q_OS_MACOS
         if (const QModelIndex current = widget->currentIndex(); current.isValid())
             widget->scrollTo(current, QAbstractItemView::EnsureVisible);
-#endif
     }
 }
 
@@ -672,14 +661,8 @@ void TransferListWidget::copySelectedComments() const
 
 void TransferListWidget::hideQueuePosColumn(bool hide)
 {
-#ifdef Q_OS_MACOS
     Q_UNUSED(hide);
     setColumnHidden(TransferListModel::TR_QUEUE_POSITION, true);
-#else
-    setColumnHidden(TransferListModel::TR_QUEUE_POSITION, hide);
-    if (!hide && (columnWidth(TransferListModel::TR_QUEUE_POSITION) == 0))
-        resizeColumnToContents(TransferListModel::TR_QUEUE_POSITION);
-#endif
 }
 
 void TransferListWidget::openSelectedTorrentsFolder()
@@ -1406,9 +1389,6 @@ void TransferListWidget::displayListMenu()
         actionForceReannounce->setToolTip(tr("Can not force reannounce if torrent is Stopped/Queued/Errored/Checking"));
     listMenu->addSeparator();
     listMenu->addAction(actionOpenDestinationFolder);
-#ifndef Q_OS_MACOS
-    if (BitTorrent::Session::instance()->isQueueingSystemEnabled() && oneNotFinished)
-#endif
     {
         listMenu->addSeparator();
         QMenu *queueMenu = listMenu->addMenu(

@@ -38,18 +38,14 @@
 #include "base/preferences.h"
 #include "base/utils/misc.h"
 #include "speedlimitdialog.h"
+#include "macosstyle.h"
 #include "uithememanager.h"
 #include "utils.h"
-
-#ifdef Q_OS_MACOS
-#include "macosstyle.h"
-#endif
 
 namespace
 {
     QWidget *createSeparator(QWidget *parent)
     {
-#ifdef Q_OS_MACOS
         auto *separator = new QWidget(parent);
         separator->setFixedSize(1, 12);
         separator->setAutoFillBackground(true);
@@ -57,12 +53,6 @@ namespace
         pal.setColor(QPalette::Window, MacOSStyle::hairlineColor());
         separator->setPalette(pal);
         return separator;
-#else
-        auto *separator = new QFrame(parent);
-        separator->setFrameStyle(QFrame::VLine);
-        separator->setFrameShadow(QFrame::Raised);
-        return separator;
-#endif
     }
 
     QPushButton *createSpeedButton(const QIcon &icon, QWidget *parent)
@@ -71,13 +61,8 @@ namespace
         button->setCursor(Qt::PointingHandCursor);
         button->setFlat(true);
         button->setFocusPolicy(Qt::NoFocus);
-#ifdef Q_OS_MACOS
         button->setMinimumWidth(115);
         button->setStyleSheet(u"text-align: left;"_s);
-#else
-        button->setMinimumWidth(200);
-        button->setStyleSheet(u"text-align: left;"_s);
-#endif
         return button;
     }
 }
@@ -85,7 +70,6 @@ namespace
 StatusBar::StatusBar(QWidget *parent)
     : QStatusBar(parent)
 {
-#ifdef Q_OS_MACOS
     setSizeGripEnabled(false);
     MacOSStyle::polishStatusBar(this);
     connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this]
@@ -96,13 +80,6 @@ StatusBar::StatusBar(QWidget *parent)
         m_dlSpeedLbl->setIcon(UIThemeManager::instance()->getIcon(u"downloading"_s, u"downloading_small"_s));
         m_upSpeedLbl->setIcon(UIThemeManager::instance()->getIcon(u"upload"_s, u"seeding"_s));
     });
-#else
-    QString styleSheet = u"QWidget { margin: 0; }"_s;
-    // Redefining global stylesheet breaks certain elements on mac like tabs.
-    // Qt checks whether the stylesheet class inherits("QMacStyle") and this becomes false.
-    styleSheet += u"QStatusBar::item { border-width: 0; }";
-    setStyleSheet(styleSheet);
-#endif
 
     const auto *session = BitTorrent::Session::instance();
     connect(session, &BitTorrent::Session::speedLimitModeChanged, this, &StatusBar::updateAltSpeedsBtn);
