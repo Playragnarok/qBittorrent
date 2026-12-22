@@ -321,9 +321,9 @@ Application::Application(int &argc, char **argv)
     qRegisterMetaType<Log::Peer>("Log::Peer");
 
     setApplicationName(u"qBittorrent"_s);
-    setApplicationDisplayName(u"qBittorrent Evolution"_s);
     setOrganizationDomain(u"qbittorrent.org"_s);
 #if !defined(DISABLE_GUI)
+    setApplicationDisplayName(u"qBittorrent Evolution"_s);
     setDesktopFileName(u"org.qbittorrent.qBittorrent"_s);
     setQuitOnLastWindowClosed(false);
     setQuitLockEnabled(false);
