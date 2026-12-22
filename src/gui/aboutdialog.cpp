@@ -57,12 +57,8 @@ AboutDialog::AboutDialog(QWidget *parent)
     m_ui->setupUi(this);
 
     // Title
-#ifdef Q_OS_MACOS
-    setWindowTitle(tr("About qBittorrent For MacOS"));
-    m_ui->labelName->setText(QStringLiteral("<h2 style=\"margin:0; font-weight:600;\">qBittorrent For MacOS %1</h2>").arg(QStringLiteral(QBT_VERSION)));
-#else
-    m_ui->labelName->setText(QStringLiteral("<h2 style=\"margin:0; font-weight:600;\">qBittorrent %1</h2>").arg(QStringLiteral(QBT_VERSION)));
-#endif
+    setWindowTitle(tr("About qBittorrent Evolution"));
+    m_ui->labelName->setText(QStringLiteral("<h2 style=\"margin:0; font-weight:600;\">qBittorrent Evolution %1</h2>").arg(QStringLiteral(QBT_VERSION)));
     m_ui->logo->setPixmap(QIcon(u":/icons/macos/qbittorrent_mac.svg"_s).pixmap(48, 48));
 
     // About

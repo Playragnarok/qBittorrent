@@ -601,13 +601,8 @@ void MainWindow::setTitleSuffix(const QString &suffix)
 {
     const auto emDash = QChar(0x2014);
     const QString separator = u' ' + emDash + u' ';
-#ifdef Q_OS_MACOS
-    m_windowTitle = u"qBittorrent For MacOS"_s
+    m_windowTitle = u"qBittorrent Evolution"_s
         + (!suffix.isEmpty() ? (separator + suffix) : QString());
-#else
-    m_windowTitle = QStringLiteral("qBittorrent " QBT_VERSION)
-        + (!suffix.isEmpty() ? (separator + suffix) : QString());
-#endif
 
     refreshWindowTitle();
 }

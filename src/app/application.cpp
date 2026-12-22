@@ -321,9 +321,7 @@ Application::Application(int &argc, char **argv)
     qRegisterMetaType<Log::Peer>("Log::Peer");
 
     setApplicationName(u"qBittorrent"_s);
-#ifdef Q_OS_MACOS
-    setApplicationDisplayName(u"qBittorrent For MacOS"_s);
-#endif
+    setApplicationDisplayName(u"qBittorrent Evolution"_s);
     setOrganizationDomain(u"qbittorrent.org"_s);
 #if !defined(DISABLE_GUI)
     setDesktopFileName(u"org.qbittorrent.qBittorrent"_s);

@@ -1,5 +1,5 @@
 [Desktop Entry]
-Name=qBittorrent
+Name=qBittorrent Evolution
 Exec=qbittorrent-nox %U
 Icon=qbittorrent
 Type=Application

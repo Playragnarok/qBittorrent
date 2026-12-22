@@ -33,6 +33,13 @@
 #include <cstdlib>
 #include <memory>
 
+#ifdef Q_OS_MACOS
+#include <filesystem>
+#include <string>
+
+#include <mach-o/dyld.h>
+#endif
+
 #ifdef Q_OS_UNIX
 #include <sys/resource.h>
 #endif
@@ -185,6 +192,29 @@ int main(int argc, char *argv[])
 #ifdef Q_OS_UNIX
     adjustLocale();
     adjustFileDescriptorLimit();
+#endif
+
+#ifdef Q_OS_MACOS
+    // Ensure Qt always finds bundled plugins inside Contents/PlugIns when launched
+    // from Finder/LaunchServices even if qt.conf resolution is bypassed.
+    {
+        uint32_t exePathSize = 0;
+        _NSGetExecutablePath(nullptr, &exePathSize);
+        if (exePathSize > 0)
+        {
+            std::string exePath(exePathSize, '\0');
+            if (_NSGetExecutablePath(exePath.data(), &exePathSize) == 0)
+            {
+                std::error_code ec;
+                const std::filesystem::path resolvedExe = std::filesystem::weakly_canonical(exePath.c_str(), ec);
+                const std::filesystem::path plugInsDir = (ec ? std::filesystem::path(exePath.c_str()) : resolvedExe)
+                    .parent_path().parent_path() / "PlugIns";
+                ec.clear();
+                if (std::filesystem::is_directory(plugInsDir, ec))
+                    QCoreApplication::addLibraryPath(QString::fromStdString(plugInsDir.string()));
+            }
+        }
+    }
 #endif
 
     // `app` must be declared out of try block to allow display message box in case of exception

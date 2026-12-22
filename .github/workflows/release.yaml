@@ -615,7 +615,7 @@ jobs:
             fi
             gh release create "$TAG_NAME" downloaded-assets/* \
               --repo "$GITHUB_REPOSITORY" \
-              --title "qBittorrent ${TAG_NAME}" \
+              --title "qBittorrent Evolution ${TAG_NAME}" \
               --generate-notes \
               $PRERELEASE_FLAG
           fi
