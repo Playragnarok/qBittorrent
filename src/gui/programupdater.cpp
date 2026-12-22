@@ -29,18 +29,11 @@
 
 #include "programupdater.h"
 
-#include <algorithm>
-
-#include <libtorrent/version.hpp>
-
-#include <QtCore/qconfig.h>
-#include <QtSystemDetection>
-#include <QDebug>
 #include <QDesktopServices>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QJsonValue>
 #include <QRegularExpression>
-#include <QXmlStreamReader>
 
 #include "base/global.h"
 #include "base/logger.h"
@@ -50,6 +43,19 @@
 
 namespace
 {
+    const QString RELEASES_API_URL = u"https://api.github.com/repos/Playragnarok/qBittorrent/releases/latest"_s;
+    const QString DEFAULT_RELEASES_URL = u"https://github.com/Playragnarok/qBittorrent/releases/latest"_s;
+    const QString USER_AGENT = QStringLiteral("qBittorrent-Evolution/" QBT_VERSION_2 " ProgramUpdater");
+
+    ProgramUpdater::Version parseReleaseVersion(const QString &tagName)
+    {
+        QString normalized = tagName.trimmed();
+        while (normalized.startsWith(u'v', Qt::CaseInsensitive) || normalized.startsWith(u'.'))
+            normalized.remove(0, 1);
+
+        return ProgramUpdater::Version {normalized};
+    }
+
     bool isVersionMoreRecent(const ProgramUpdater::Version &remoteVersion)
     {
         if (!remoteVersion.isValid())
@@ -65,97 +71,82 @@ namespace
         }
         return (remoteVersion > currentVersion);
     }
+
+    QUrl sanitizeReleaseUrl(const QString &rawUrl)
+    {
+        const QUrl parsed {rawUrl};
+        if (parsed.isValid() && (parsed.scheme() == u"https"_s) && (parsed.host().compare(u"github.com"_s, Qt::CaseInsensitive) == 0))
+            return parsed;
+
+        return QUrl {DEFAULT_RELEASES_URL};
+    }
 }
 
 void ProgramUpdater::checkForUpdates()
 {
-    // Don't change this User-Agent. In case our updater goes haywire,
-    // the filehost can identify it and contact us.
-    const auto USER_AGENT = QStringLiteral("qBittorrent/" QBT_VERSION_2 " ProgramUpdater (www.qbittorrent.org)");
-    const auto QBT_MAIN_URL = u"https://www.qbittorrent.org/versions.json"_s;
-    const auto QBT_BACKUP_URL = u"https://qbittorrent.github.io/qBittorrent-website/versions.json"_s;
+    m_newVersion = {};
+    m_newVersionTag.clear();
+    m_releaseUrl = QUrl {DEFAULT_RELEASES_URL};
 
     Net::DownloadManager *netManager = Net::DownloadManager::instance();
     const bool useProxy = Preferences::instance()->useProxyForGeneralPurposes();
 
-    m_pendingRequestCount = 2;
-    // don't use the custom user agent for the following requests, disguise as a normal browser instead
-    netManager->download(Net::DownloadRequest(QBT_MAIN_URL), useProxy, this, [this](const Net::DownloadResult &result)
-    {
-        fallbackDownloadFinished(result, m_qbtMainVersion);
-    });
-    netManager->download(Net::DownloadRequest(QBT_BACKUP_URL), useProxy, this, [this](const Net::DownloadResult &result)
-    {
-        fallbackDownloadFinished(result, m_qbtBackupVersion);
-    });
+    const Net::DownloadRequest request = Net::DownloadRequest(RELEASES_API_URL)
+        .userAgent(USER_AGENT);
+    netManager->download(request, useProxy, this, &ProgramUpdater::downloadFinished);
 }
 
 ProgramUpdater::Version ProgramUpdater::getNewVersion() const
 {
-    switch (getLatestRemoteSource())
-    {
-    case RemoteSource::QbtMain:
-        return m_qbtMainVersion;
-    case RemoteSource::QbtBackup:
-        return m_qbtBackupVersion;
-    }
-    Q_UNREACHABLE();
+    return m_newVersion;
 }
 
-void ProgramUpdater::fallbackDownloadFinished(const Net::DownloadResult &result, Version &version)
+QString ProgramUpdater::getNewVersionLabel() const
 {
-    version = {};
+    return !m_newVersionTag.isEmpty() ? m_newVersionTag : m_newVersion.toString();
+}
+
+QUrl ProgramUpdater::getReleaseUrl() const
+{
+    return m_releaseUrl.isValid() ? m_releaseUrl : QUrl {DEFAULT_RELEASES_URL};
+}
+
+void ProgramUpdater::downloadFinished(const Net::DownloadResult &result)
+{
+    m_newVersion = {};
+    m_newVersionTag.clear();
+    m_releaseUrl = QUrl {DEFAULT_RELEASES_URL};
 
     if (result.status != Net::DownloadStatus::Success)
     {
-        LogMsg(tr("Failed to download the program update info. URL: \"%1\". Error: \"%2\"").arg(result.url, result.errorString) , Log::WARNING);
-        handleFinishedRequest();
+        LogMsg(tr("Failed to download the program update info. URL: \"%1\". Error: \"%2\"").arg(result.url, result.errorString), Log::WARNING);
+        emit updateCheckFinished();
         return;
     }
 
-    const auto json = QJsonDocument::fromJson(result.data);
-
-#if defined(Q_OS_MACOS)
-    const QString platformKey = u"macos"_s;
-#elif defined(Q_OS_WIN)
-    const QString platformKey = u"win"_s;
-#endif
-
-    if (const QJsonValue verJSON = json[platformKey][u"version"_s]; verJSON.isString())
+    const QJsonDocument doc = QJsonDocument::fromJson(result.data);
+    if (!doc.isObject())
     {
-        const Version tmpVer {verJSON.toString()};
-        if (isVersionMoreRecent(tmpVer))
-            version = tmpVer;
+        LogMsg(tr("Failed to parse the program update info from \"%1\".").arg(result.url), Log::WARNING);
+        emit updateCheckFinished();
+        return;
     }
 
-    handleFinishedRequest();
+    const QJsonObject obj = doc.object();
+    const QString tagName = obj.value(u"tag_name"_s).toString().trimmed();
+    m_releaseUrl = sanitizeReleaseUrl(obj.value(u"html_url"_s).toString());
+
+    const Version remoteVersion = parseReleaseVersion(tagName);
+    if (isVersionMoreRecent(remoteVersion))
+    {
+        m_newVersion = remoteVersion;
+        m_newVersionTag = tagName;
+    }
+
+    emit updateCheckFinished();
 }
 
 bool ProgramUpdater::updateProgram() const
 {
-    switch (getLatestRemoteSource())
-    {
-    case RemoteSource::QbtMain:
-        return QDesktopServices::openUrl(u"https://www.qbittorrent.org/download"_s);
-    case RemoteSource::QbtBackup:
-        return QDesktopServices::openUrl(u"https://qbittorrent.github.io/qBittorrent-website/download"_s);
-    }
-    Q_UNREACHABLE();
-}
-
-void ProgramUpdater::handleFinishedRequest()
-{
-    --m_pendingRequestCount;
-    if (m_pendingRequestCount == 0)
-        emit updateCheckFinished();
-}
-
-ProgramUpdater::RemoteSource ProgramUpdater::getLatestRemoteSource() const
-{
-    const Version max = std::max({m_qbtMainVersion, m_qbtBackupVersion});
-    if (max == m_qbtMainVersion)
-        return RemoteSource::QbtMain;
-    if (max == m_qbtBackupVersion)
-        return RemoteSource::QbtBackup;
-    Q_UNREACHABLE();
+    return QDesktopServices::openUrl(getReleaseUrl());
 }

@@ -51,25 +51,18 @@ public:
 
     void checkForUpdates();
     Version getNewVersion() const;
+    QString getNewVersionLabel() const;
+    QUrl getReleaseUrl() const;
     bool updateProgram() const;
 
 signals:
     void updateCheckFinished();
 
 private slots:
-    void fallbackDownloadFinished(const Net::DownloadResult &result, Version &version);
+    void downloadFinished(const Net::DownloadResult &result);
 
 private:
-    enum class RemoteSource
-    {
-        QbtMain,
-        QbtBackup
-    };
-
-    void handleFinishedRequest();
-    RemoteSource getLatestRemoteSource() const;
-
-    int m_pendingRequestCount = 0;
-    Version m_qbtMainVersion;
-    Version m_qbtBackupVersion;
+    Version m_newVersion;
+    QString m_newVersionTag;
+    QUrl m_releaseUrl;
 };

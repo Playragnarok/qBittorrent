@@ -374,11 +374,7 @@ void OptionsDialog::loadBehaviorTabOptions()
     m_ui->groupFileAssociation->setVisible(false);
 #endif
 
-#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
     m_ui->checkProgramUpdates->setChecked(pref->isUpdateCheckEnabled());
-#else
-    m_ui->checkProgramUpdates->setVisible(false);
-#endif
 
     m_ui->checkPreventFromSuspendWhenDownloading->setChecked(pref->preventFromSuspendWhenDownloading());
     m_ui->checkPreventFromSuspendWhenSeeding->setChecked(pref->preventFromSuspendWhenSeeding());
@@ -461,9 +457,7 @@ void OptionsDialog::loadBehaviorTabOptions()
     connect(m_ui->checkAssociateMagnetLinks, &QAbstractButton::toggled, this, &ThisType::enableApplyButton);
 #endif
 
-#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
     connect(m_ui->checkProgramUpdates, &QAbstractButton::toggled, this, &ThisType::enableApplyButton);
-#endif
 
 #ifdef Q_OS_WIN
     m_ui->assocPanel->hide();
@@ -557,9 +551,7 @@ void OptionsDialog::saveBehaviorTabOptions() const
     }
 #endif
 
-#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
     pref->setUpdateCheckEnabled(m_ui->checkProgramUpdates->isChecked());
-#endif
 
     pref->setPreventFromSuspendWhenDownloading(m_ui->checkPreventFromSuspendWhenDownloading->isChecked());
     pref->setPreventFromSuspendWhenSeeding(m_ui->checkPreventFromSuspendWhenSeeding->isChecked());
