@@ -702,7 +702,7 @@ if [ -n "$OLD_APPDIR" ] && [ -n "${XDG_DATA_DIRS:-}" ]; then
     IFS=":"
     for entry in $XDG_DATA_DIRS; do
         case "$entry" in
-            "$OLD_APPDIR"/*|"$OLD_APPDIR") ;;
+            "$OLD_APPDIR/"*|"$OLD_APPDIR") ;;
             *) NEW_XDG="${NEW_XDG:+${NEW_XDG}:}${entry}" ;;
         esac
     done
