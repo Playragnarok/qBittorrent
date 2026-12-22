@@ -29,6 +29,7 @@
 
 #include "programupdater.h"
 
+#include <QByteArray>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDesktopServices>
@@ -48,6 +49,7 @@
 #include <QStandardPaths>
 #include <QSysInfo>
 #include <QTemporaryDir>
+#include <QVariant>
 
 #include "base/global.h"
 #include "base/logger.h"

@@ -28,14 +28,18 @@
 
 #include "updatedialog.h"
 
+#include <algorithm>
+
 #include <QCloseEvent>
 #include <QDesktopServices>
+#include <QFont>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QTextBrowser>
 #include <QTimer>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include "base/global.h"
