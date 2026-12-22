@@ -37,7 +37,7 @@ env:
 
 jobs:
   build-macos:
-    name: Build macOS (${{ matrix.config.arch }}, ${{ matrix.qbt_gui }})
+    name: Build macOS (${{ matrix.config.arch }})
     runs-on: ${{ matrix.config.os }}
     permissions:
       actions: write
@@ -48,7 +48,6 @@ jobs:
         config:
           - os: macos-latest
             arch: arm64
-        qbt_gui: ["GUI=ON", "GUI=OFF"]
 
     env:
       boost_path: "${{ github.workspace }}/../boost"
@@ -133,8 +132,6 @@ jobs:
           sudo cmake --install build
 
       - name: Build qBittorrent
-        env:
-          QBT_GUI: ${{ matrix.qbt_gui }}
         run: |
           cmake \
             -B build \
@@ -142,23 +139,15 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DBOOST_ROOT="${boost_path}/lib/cmake" \
             -DVERBOSE_CONFIGURE=ON \
-            "-D${QBT_GUI}"
+            -DGUI=ON
           cmake --build build
-          if [ "$QBT_GUI" = "GUI=ON" ]; then
-            build/qbittorrent.app/Contents/MacOS/qbittorrent -v
-          else
-            build/qbittorrent-nox.app/Contents/MacOS/qbittorrent-nox -v
-          fi
+          build/qbittorrent.app/Contents/MacOS/qbittorrent -v
 
       - name: Package DMG
         env:
-          QBT_GUI: ${{ matrix.qbt_gui }}
           TARGET_ARCH: ${{ matrix.config.arch }}
         run: |
           appName="qbittorrent"
-          if [ "$QBT_GUI" = "GUI=OFF" ]; then
-            appName="qbittorrent-nox"
-          fi
           pushd build
           macdeployqt "$appName.app" -no-strip
           xattr -cr "$appName.app"
@@ -167,10 +156,10 @@ jobs:
             "$appName.app/Contents/MacOS/$appName" \
             "$appName.app"
           codesign --verify --deep --strict -v "$appName.app"
-          dmgName="${appName}-macOS-${TARGET_ARCH}.dmg"
+          dmgName="qBittorrent-Evolution-For-MacOS-${TARGET_ARCH}.dmg"
           PACKAGE_RETRY=0
           while [ "$PACKAGE_RETRY" -lt "3" ]; do
-            if hdiutil create -fs HFS+ -srcfolder "$appName.app" -volname "$appName" "$dmgName"; then
+            if hdiutil create -fs HFS+ -srcfolder "$appName.app" -volname "qBittorrent Evolution" "$dmgName"; then
               break
             fi
             sleep 5
@@ -184,7 +173,7 @@ jobs:
       - name: Upload macOS release asset
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-macos-${{ matrix.config.arch }}-${{ matrix.qbt_gui }}
+          name: release-macos-${{ matrix.config.arch }}
           path: release-assets/*
 
   build-windows:
@@ -377,7 +366,7 @@ jobs:
           mkdir -Force release-assets
           Compress-Archive `
             -Path "dist-pkg/qBittorrent" `
-            -DestinationPath "release-assets/qbittorrent-Windows-${env:TARGET_ARCH}-portable.zip" `
+            -DestinationPath "release-assets/qBittorrent-Evolution-For-Windows-${env:TARGET_ARCH}-Portable.zip" `
             -Force
 
           7z x -o"dist/windows/" "dist/windows/NSISPlugins.zip"
@@ -385,7 +374,7 @@ jobs:
             /DQBT_CPU_ARCH="${env:TARGET_ARCH}" `
             /DQBT_DIST_DIR="../../dist-pkg/qBittorrent" `
             dist/windows/qbittorrent.nsi
-          move "dist/windows/qbittorrent_*_setup.exe" "release-assets/qbittorrent-Windows-${env:TARGET_ARCH}-setup.exe"
+          move "dist/windows/qbittorrent_*_setup.exe" "release-assets/qBittorrent-Evolution-For-Windows-${env:TARGET_ARCH}-Installer.exe"
 
       - name: Upload Windows release assets
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -394,7 +383,7 @@ jobs:
           path: release-assets/*
 
   build-linux:
-    name: Build Linux (${{ matrix.config.arch }}, ${{ matrix.qbt_gui }})
+    name: Build Linux (${{ matrix.config.arch }})
     runs-on: ${{ matrix.config.os }}
     permissions:
       actions: write
@@ -413,7 +402,6 @@ jobs:
             qt_host: linux_arm64
             qt_arch: linux_gcc_arm64
             linuxdeploy_arch: aarch64
-        qbt_gui: ["GUI=ON", "GUI=OFF"]
 
     env:
       boost_path: "${{ github.workspace }}/../boost"
@@ -497,8 +485,6 @@ jobs:
           sudo cmake --install build
 
       - name: Build qBittorrent
-        env:
-          QBT_GUI: ${{ matrix.qbt_gui }}
         run: |
           CFLAGS="$CFLAGS ${harden_flags}" \
           CXXFLAGS="$CXXFLAGS ${harden_flags}" \
@@ -510,13 +496,9 @@ jobs:
             -DBOOST_ROOT="${boost_path}/lib/cmake" \
             -DCMAKE_INSTALL_PREFIX="/usr" \
             -DVERBOSE_CONFIGURE=ON \
-            "-D${QBT_GUI}"
+            -DGUI=ON
           cmake --build build
-          if [ "$QBT_GUI" = "GUI=ON" ]; then
-            QT_QPA_PLATFORM=offscreen build/qbittorrent -v
-          else
-            build/qbittorrent-nox -v
-          fi
+          QT_QPA_PLATFORM=offscreen build/qbittorrent -v
           DESTDIR="qbittorrent" cmake --install build
 
       - name: Install AppImage tools
@@ -534,24 +516,11 @@ jobs:
             "linuxdeploy-plugin-qt-${DEPLOY_ARCH}.AppImage" \
             "linuxdeploy-plugin-appimage-${DEPLOY_ARCH}.AppImage"
 
-      - name: Prepare files for headless AppImage
-        if: matrix.qbt_gui == 'GUI=OFF'
-        run: |
-          mkdir -p qbittorrent/usr/share/applications
-          cp .github/workflows/helper/appimage/org.qbittorrent.qBittorrent.desktop qbittorrent/usr/share/applications/org.qbittorrent.qBittorrent.desktop
-          mkdir -p qbittorrent/usr/share/icons/hicolor/scalable/apps
-          cp dist/unix/menuicons/scalable/apps/qbittorrent.svg qbittorrent/usr/share/icons/hicolor/scalable/apps/qbittorrent.svg
-
       - name: Package AppImage
         env:
           DEPLOY_ARCH: ${{ matrix.config.linuxdeploy_arch }}
-          QBT_GUI: ${{ matrix.qbt_gui }}
           TARGET_ARCH: ${{ matrix.config.arch }}
         run: |
-          appName="qbittorrent"
-          if [ "$QBT_GUI" = "GUI=OFF" ]; then
-            appName="qbittorrent-nox"
-          fi
           rm -f \
             "$QT_PLUGIN_PATH/imageformats/libqtiff.so" \
             "$QT_PLUGIN_PATH/sqldrivers/libqsqlmimer.so" \
@@ -563,13 +532,13 @@ jobs:
           cp .github/workflows/helper/appimage/export_vars.sh qbittorrent/apprun-hooks/export_vars.sh
           mkdir -p release-assets
           NO_APPSTREAM=1 \
-            OUTPUT="release-assets/${appName}-Linux-${TARGET_ARCH}.AppImage" \
+            OUTPUT="release-assets/qBittorrent-Evolution-For-Linux-${TARGET_ARCH}.AppImage" \
             "./linuxdeploy-${DEPLOY_ARCH}.AppImage" --appdir qbittorrent --output appimage
 
       - name: Upload Linux release asset
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-linux-${{ matrix.config.arch }}-${{ matrix.qbt_gui }}
+          name: release-linux-${{ matrix.config.arch }}
           path: release-assets/*
 
   publish:
@@ -590,7 +559,9 @@ jobs:
         working-directory: downloaded-assets
         run: |
           ls -la
-          sha256sum * > SHA256SUMS.txt
+          rm -f SHA256SUMS.txt
+          sha256sum * > ../SHA256SUMS.txt
+          mv ../SHA256SUMS.txt ./SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Publish release
@@ -612,8 +583,36 @@ jobs:
           if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "branch" ]; then
             TITLE="qBittorrent Evolution (${TAG_NAME})"
           fi
+
+          ASSETS=()
+          add_asset() {
+            local file="downloaded-assets/$1"
+            local label="$2"
+            if [ -f "$file" ]; then
+              if [ -n "$label" ]; then
+                ASSETS+=("${file}#${label}")
+              else
+                ASSETS+=("${file}")
+              fi
+            fi
+          }
+
+          add_asset "qBittorrent-Evolution-For-Linux-x86_64.AppImage" "qBittorrent Evolution For Linux (x86_64) AppImage"
+          add_asset "qBittorrent-Evolution-For-Linux-arm64.AppImage" "qBittorrent Evolution For Linux (arm64) AppImage"
+          add_asset "qBittorrent-Evolution-For-MacOS-arm64.dmg" "qBittorrent Evolution For MacOS (arm64) DMG"
+          add_asset "qBittorrent-Evolution-For-Windows-x64-Installer.exe" "qBittorrent Evolution For Windows (x64) Installer"
+          add_asset "qBittorrent-Evolution-For-Windows-x64-Portable.zip" "qBittorrent Evolution For Windows (x64) Portable"
+          add_asset "qBittorrent-Evolution-For-Windows-arm64-Installer.exe" "qBittorrent Evolution For Windows (arm64) Installer"
+          add_asset "qBittorrent-Evolution-For-Windows-arm64-Portable.zip" "qBittorrent Evolution For Windows (arm64) Portable"
+          add_asset "SHA256SUMS.txt" ""
+
+          if [ "${#ASSETS[@]}" -eq 0 ]; then
+            echo "No release assets found to publish." >&2
+            exit 1
+          fi
+
           if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$TAG_NAME" downloaded-assets/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG_NAME" "${ASSETS[@]}" --repo "$GITHUB_REPOSITORY" --clobber
             if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "branch" ]; then
               gh release edit "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --target "$GITHUB_SHA"
             fi
@@ -626,7 +625,7 @@ jobs:
             if [ "$INPUT_PRERELEASE" = "true" ]; then
               PRERELEASE_ARGS=(--prerelease)
             fi
-            gh release create "$TAG_NAME" downloaded-assets/* \
+            gh release create "$TAG_NAME" "${ASSETS[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --title "$TITLE" \
               --generate-notes \
