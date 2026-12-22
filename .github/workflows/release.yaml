@@ -46,6 +46,8 @@ jobs:
         config:
           - os: macos-15
             arch: arm64
+          - os: macos-15-intel
+            arch: x64
 
     env:
       boost_path: "${{ github.workspace }}/../boost"
@@ -642,6 +644,7 @@ jobs:
           add_asset "qBittorrent-Evolution-For-Linux-x86_64.AppImage" "qBittorrent Evolution For Linux (x86_64) AppImage"
           add_asset "qBittorrent-Evolution-For-Linux-arm64.AppImage" "qBittorrent Evolution For Linux (arm64) AppImage"
           add_asset "qBittorrent-Evolution-For-MacOS-arm64.dmg" "qBittorrent Evolution For MacOS (arm64) DMG"
+          add_asset "qBittorrent-Evolution-For-MacOS-x64.dmg" "qBittorrent Evolution For MacOS (x64) DMG"
           add_asset "qBittorrent-Evolution-For-Windows-x64-Installer.exe" "qBittorrent Evolution For Windows (x64) Installer"
           add_asset "qBittorrent-Evolution-For-Windows-x64-Portable.zip" "qBittorrent Evolution For Windows (x64) Portable"
           add_asset "qBittorrent-Evolution-For-Windows-arm64-Installer.exe" "qBittorrent Evolution For Windows (arm64) Installer"
